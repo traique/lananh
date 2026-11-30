@@ -8,6 +8,10 @@ không cần biết code.
 - **Chi phí:** 0 đồng. Mọi dịch vụ bên dưới đều dùng gói miễn phí.
 - **Cần chuẩn bị:** 1 máy tính có Chrome, 1 điện thoại cài Telegram, 1 địa chỉ Gmail.
 
+Bản trang web có nút bấm mở thẳng trang đăng ký, nút tạo khoá ngay trên trang và thanh
+tiến độ: [huong-dan-cho-nguoi-moi.html](huong-dan-cho-nguoi-moi.html) (tải file về, mở bằng
+trình duyệt).
+
 Làm xong bạn có một trợ lý AI tên Lan Anh chạy 24/7, nhắn tin qua Telegram: trò chuyện,
 nhớ thông tin về bạn, nhắc việc, ghi chi tiêu, bản tin sáng, tra giá vàng/tỷ giá, phân
 tích cổ phiếu... Muốn nhắn qua Zalo thì làm thêm phần [Zalo](#phần-thêm-a-dùng-bot-qua-zalo)
