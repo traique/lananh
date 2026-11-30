@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dựng trợ lý Lan Anh</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Hướng dẫn từng bước cho người mới: tạo tài khoản Telegram, GitHub, Supabase, Google AI Studio, Render, UptimeRobot và dựng trợ lý Lan Anh chạy 24/7, miễn phí.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lexend:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: một lối đi dọc có đánh số (thứ tự các bước là thông tin), thanh tiến độ dính trên cùng;
+   mỗi bước = nút mở trang đăng ký, việc cần làm, mã sẽ nhận được, ô "đã xong". */
+:root {
+  --bg: #F4F5FA;
+  --surface: #FFFFFF;
+  --ink: #1A1F2E;
+  --muted: #586078;
+  --line: #DFE2EC;
+  --accent: #AE2D65;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #FBE8F0;
+  --sky: #2869B8;
+  --sky-soft: #E6EFFA;
+  --ok: #1B7F52;
+  --ok-ink: #FFFFFF;
+  --ok-soft: #E2F3EA;
+  --warn: #8F4F00;
+  --warn-soft: #FFF2DE;
+  --bad: #B3261E;
+  --code-bg: #ECEEF5;
+  --f-display: "Lexend", "Be Vietnam Pro", system-ui, sans-serif;
+  --f-body: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101219; --surface: #181B25; --ink: #E8EAF2; --muted: #A2A9BC; --line: #2A2F3E;
+    --accent: #F06BA2; --accent-ink: #1C0D15; --accent-soft: #3A1C2A;
+    --sky: #6FA9F0; --sky-soft: #172538;
+    --ok: #4BC28C; --ok-ink: #0B1F15; --ok-soft: #142D22;
+    --warn: #F2A84E; --warn-soft: #33240F; --bad: #FF8A80; --code-bg: #222635;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101219; --surface: #181B25; --ink: #E8EAF2; --muted: #A2A9BC; --line: #2A2F3E;
+  --accent: #F06BA2; --accent-ink: #1C0D15; --accent-soft: #3A1C2A;
+  --sky: #6FA9F0; --sky-soft: #172538;
+  --ok: #4BC28C; --ok-ink: #0B1F15; --ok-soft: #142D22;
+  --warn: #F2A84E; --warn-soft: #33240F; --bad: #FF8A80; --code-bg: #222635;
+  color-scheme: dark;
+}
+
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-padding-top: 76px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1.65 var(--f-body);
+  -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface);
+}
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+a { color: var(--accent); text-underline-offset: 2px; }
+h1, h2, h3 { font-family: var(--f-display); line-height: 1.2; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+code, kbd {
+  font-family: var(--f-mono); font-size: .86em; background: var(--code-bg);
+  padding: .1em .38em; border-radius: 6px; overflow-wrap: anywhere;
+}
+:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; border-radius: 6px; }
+
+/* Thanh tiến độ */
+.topbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.topbar-in {
+  max-width: 880px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 10px;
+  display: flex; align-items: center; gap: 14px;
+}
+.brand { font-family: var(--f-display); font-weight: 600; font-size: 15px; white-space: nowrap; }
+.brand span { color: var(--accent); }
+.progress { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.bar { flex: 1 1 auto; height: 8px; border-radius: 99px; background: var(--code-bg); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--ok); border-radius: inherit; transition: width .35s ease; }
+.count { font-size: 13.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.next {
+  font: 600 13.5px/1 var(--f-body); color: var(--accent-ink); background: var(--accent);
+  border: 0; border-radius: 99px; padding: 9px 14px; cursor: pointer; white-space: nowrap;
+}
+@media (max-width: 560px) { .brand { display: none; } .count b { display: none; } }
+
+/* Khung chính */
+.wrap {
+  max-width: 880px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 36px 72px;
+  display: grid; gap: 56px;
+}
+section > h2.sec { font-size: 1.55rem; margin-bottom: 6px; }
+.sec-lede { color: var(--muted); max-width: 62ch; margin-bottom: 20px; }
+.eyebrow { font-size: 12.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+
+/* Hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 36px; align-items: center; }
+.hero h1 { font-size: clamp(2rem, 5.2vw, 2.9rem); font-weight: 700; letter-spacing: -.01em; margin: 10px 0 14px; }
+.hero h1 em { font-style: normal; color: var(--accent); }
+.hero .lede { font-size: 1.08rem; max-width: 46ch; }
+.facts { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 10px; }
+.facts li { display: flex; gap: 12px; align-items: baseline; }
+.facts b { font-family: var(--f-display); font-weight: 600; min-width: 92px; }
+.facts span { color: var(--muted); }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+@media (max-width: 760px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
+
+/* Khung chat kiểu Telegram */
+.chat {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+  padding: 14px; display: flex; flex-direction: column; gap: 8px;
+  box-shadow: 0 18px 40px -24px rgba(30, 20, 60, .35);
+}
+.chat-head { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.avatar {
+  width: 38px; height: 38px; border-radius: 50%; flex: none;
+  background: var(--accent); color: var(--accent-ink);
+  display: grid; place-items: center; font: 700 15px/1 var(--f-display);
+}
+.avatar.bf { background: var(--sky); color: var(--surface); }
+.chat-head b { display: block; font-size: 15px; line-height: 1.2; }
+.chat-head small { color: var(--muted); font-size: 12.5px; }
+.bubble { max-width: 86%; padding: 8px 12px; border-radius: 14px; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.bubble.me { align-self: flex-end; background: var(--accent-soft); border-bottom-right-radius: 4px; }
+.bubble.bot { align-self: flex-start; background: var(--sky-soft); border-bottom-left-radius: 4px; }
+.bubble .tr { display: block; margin-top: 5px; font-size: 12.5px; color: var(--muted); }
+.bubble code { background: transparent; padding: 0; font-weight: 500; }
+.chat-note { font-size: 12.5px; color: var(--muted); text-align: center; margin-top: 4px; }
+
+/* Các phần của bot */
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.part { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: grid; gap: 4px; align-content: start; }
+.part .role { font: 600 1.15rem/1.25 var(--f-display); }
+.part .svc { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+.part p { color: var(--muted); font-size: 14.5px; }
+
+/* Bảng đăng ký nhanh */
+.signup { list-style: none; padding: 0; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.signup li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 16px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+.signup li:first-child { border-top: 0; }
+.signup .nm { font-weight: 600; }
+.signup .nm small { display: block; font-weight: 400; color: var(--muted); font-size: 14px; }
+@media (max-width: 560px) {
+  .signup li { grid-template-columns: minmax(0, 1fr) auto; }
+  .signup li .btn { grid-column: 1 / -1; justify-content: center; }
+}
+
+/* Chip */
+.chip { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .03em; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
+.chip.req { background: var(--accent-soft); color: var(--accent); }
+.chip.rec { background: var(--sky-soft); color: var(--sky); }
+.chip.opt { background: var(--code-bg); color: var(--muted); }
+
+/* Nút */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: 600 14.5px/1.2 var(--f-body); text-decoration: none;
+  padding: 10px 14px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  cursor: pointer; transition: border-color .15s, transform .15s;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { transform: translateY(-1px); }
+.btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; pointer-events: none; }
+.btn .ext { font-size: .9em; opacity: .8; }
+.btn.sm { padding: 7px 11px; font-size: 13.5px; }
+
+/* Các bước */
+.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 22px; }
+.step { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 16px; }
+.step::before {
+  content: ""; position: absolute; left: 21px; top: 50px; bottom: -22px; width: 2px; background: var(--line);
+}
+.step:last-child::before { display: none; }
+.step-num {
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 2px solid var(--line); background: var(--surface);
+  display: grid; place-items: center; font: 700 17px/1 var(--f-display); color: var(--muted);
+  transition: background .2s, border-color .2s, color .2s;
+}
+.step-num .tick { display: none; }
+.step.is-done .step-num { background: var(--ok); border-color: var(--ok); color: var(--ok-ink); }
+.step.is-done .step-num .n { display: none; }
+.step.is-done .step-num .tick { display: inline; }
+.step.is-done::before { background: var(--ok); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; display: grid; gap: 16px; min-width: 0; }
+.step-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.step-head h2 { font-size: 1.32rem; flex: 1 1 260px; }
+.meta { display: flex; gap: 8px; align-items: center; }
+.time { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.todo { margin: 0; padding-left: 1.35em; }
+.todo li + li { margin-top: 7px; }
+.todo li::marker { color: var(--accent); font-weight: 700; }
+.sub { font: 600 1.02rem/1.3 var(--f-display); margin-top: 4px; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+
+.result { border: 1px dashed var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+.label { font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.result code { justify-self: start; font-size: .9em; }
+.result .to { font-size: 14px; color: var(--muted); }
+.result .to b { color: var(--ink); font-family: var(--f-mono); font-weight: 500; font-size: .92em; }
+
+.note { border-radius: 12px; padding: 12px 14px; font-size: 14.5px; }
+.note.warn { background: var(--warn-soft); }
+.note.warn b:first-child { color: var(--warn); }
+.note.info { background: var(--sky-soft); }
+
+.diff { display: grid; gap: 6px; font-family: var(--f-mono); font-size: 14px; }
+.diff div { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 8px; }
+.diff .del { background: var(--code-bg); }
+.diff .del code { text-decoration: line-through; text-decoration-color: var(--bad); }
+.diff .add { background: var(--ok-soft); }
+.diff span { font-family: var(--f-body); font-size: 12px; font-weight: 600; color: var(--muted); min-width: 30px; }
+.diff code { background: transparent; padding: 0; font-size: 1em; }
+
+.done {
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  padding: 11px 14px; border-radius: 12px; background: var(--bg); font-weight: 600; font-size: 15px;
+}
+.done input { width: 20px; height: 20px; accent-color: var(--ok); margin: 0; flex: none; }
+.step.is-done .done { background: var(--ok-soft); color: var(--ok); }
+
+/* Công cụ nhỏ trong trang */
+.tool { background: var(--bg); border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
+.tool .label { color: var(--ink); }
+.field { display: grid; gap: 5px; }
+.field label { font-size: 14px; font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.row > input { flex: 1 1 220px; min-width: 0; }
+input[type="text"], input[type="password"], input[type="url"] {
+  font: 400 15px/1.3 var(--f-body); color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; width: 100%;
+}
+input.mono { font-family: var(--f-mono); font-size: 14px; }
+input::placeholder { color: var(--muted); opacity: .8; }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.checks li { display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
+.checks li::before { content: "–"; width: 14px; flex: none; font-weight: 700; }
+.checks li.ok { color: var(--ok); }
+.checks li.ok::before { content: "✓"; }
+.checks li.bad { color: var(--bad); }
+.checks li.bad::before { content: "✗"; }
+
+pre.box {
+  margin: 0; background: var(--code-bg); border-radius: 10px; padding: 12px 14px;
+  font: 500 13.5px/1.6 var(--f-mono); overflow-x: auto; white-space: pre;
+}
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-top: 1px solid var(--line); }
+thead th { border-top: 0; background: var(--bg); font-size: 12.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+td code { white-space: nowrap; }
+tr.blank td { color: var(--muted); }
+
+.trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.mini { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 8px; align-content: start; }
+.mini h3 { font-size: 1.02rem; }
+.mini p { font-size: 14px; color: var(--muted); }
+
+/* Phần cuối */
+.finish { text-align: center; background: var(--ok-soft); border-radius: 16px; padding: 26px 20px; display: grid; gap: 6px; justify-items: center; }
+.finish h2 { font-size: 1.45rem; color: var(--ok); }
+.extra { display: grid; gap: 14px; }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+details + details { margin-top: 8px; }
+summary { cursor: pointer; padding: 13px 16px; font-weight: 600; list-style-position: outside; }
+details[open] summary { border-bottom: 1px solid var(--line); }
+details > div { padding: 12px 16px 14px; display: grid; gap: 8px; font-size: 15px; }
+.safe { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.safe li { padding-left: 22px; position: relative; }
+.safe li::before { content: "•"; position: absolute; left: 6px; color: var(--accent); font-weight: 700; }
+footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding-top: 20px; }
+
+@media (max-width: 560px) {
+  .wrap { gap: 44px; padding-block: 26px 56px; }
+  .step { grid-template-columns: 34px minmax(0, 1fr); gap: 10px; }
+  .step::before { left: 16px; top: 40px; }
+  .step-num { width: 34px; height: 34px; font-size: 15px; }
+  .card { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">Trợ lý <span>Lan Anh</span></div>
+    <div class="progress" aria-live="polite">
+      <div class="bar" aria-hidden="true"><i id="bar-fill"></i></div>
+      <div class="count"><b>Đã xong </b><span id="count">0</span>/<span id="total">11</span> bước</div>
+    </div>
+    <button class="next" id="next-step" type="button">Tới bước tiếp ↓</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero" aria-labelledby="tieu-de">
+    <div>
+      <div class="eyebrow">Hướng dẫn cho người mới</div>
+      <h1 id="tieu-de">Dựng trợ lý <em>Lan Anh</em> từ con số 0</h1>
+      <p class="lede">Chưa có tài khoản nào, chưa từng lập trình cũng làm được. Bấm lần lượt các nút trong từng bước, cuối cùng bạn có một trợ lý AI chạy 24/7, nhắn tin qua Telegram.</p>
+      <ul class="facts">
+        <li><b>1-2 giờ</b><span>cho lần đầu, phần lớn là chờ máy chạy</span></li>
+        <li><b>0 đồng</b><span>mọi dịch vụ đều dùng gói miễn phí</span></li>
+        <li><b>Cần có</b><span>máy tính có Chrome, điện thoại có Telegram, một Gmail</span></li>
+      </ul>
+      <div class="cta">
+        <a class="btn primary" href="#buoc-0">Bắt đầu từ bước 0 ↓</a>
+        <a class="btn" href="#dang-ky">Xem bảng đăng ký nhanh</a>
+      </div>
+    </div>
+    <div class="chat" aria-label="Ví dụ trò chuyện với Lan Anh">
+      <div class="chat-head">
+        <div class="avatar" aria-hidden="true">LA</div>
+        <div><b>Lan Anh</b><small>bot của bạn trên Telegram</small></div>
+      </div>
+      <div class="bubble me">7h sáng mai nhắc anh đi khám răng nha</div>
+      <div class="bubble bot">Dạ em ghi rồi, 7:00 sáng mai em nhắc anh đi khám răng nha.</div>
+      <div class="bubble me">cafe 45k</div>
+      <div class="bubble bot">Em ghi rồi: cafe 45.000đ, tính vào mục ăn uống tháng này.</div>
+      <div class="bubble me">giá vàng SJC hôm nay sao em?</div>
+      <div class="bubble bot">Để em tra giá mới nhất cho anh nha...</div>
+      <p class="chat-note">Ví dụ minh hoạ. Câu chữ thật của bot sẽ khác.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="tong-quan">
+    <h2 class="sec" id="tong-quan">Bot gồm những phần nào?</h2>
+    <p class="sec-lede">Bot được ghép từ vài dịch vụ miễn phí, mỗi dịch vụ lo một việc. Bạn sẽ tạo tài khoản ở từng nơi.</p>
+    <div class="parts">
+      <div class="part"><span class="svc">Telegram</span><span class="role">Điện thoại</span><p>Nơi bạn nhắn tin với bot.</p></div>
+      <div class="part"><span class="svc">Google AI Studio, Groq…</span><span class="role">Bộ não</span><p>AI đọc tin nhắn và soạn câu trả lời.</p></div>
+      <div class="part"><span class="svc">Supabase</span><span class="role">Cuốn sổ</span><p>Lưu trí nhớ, lịch sử, nhắc việc, chi tiêu.</p></div>
+      <div class="part"><span class="svc">GitHub</span><span class="role">Kho chứa</span><p>Giữ bản sao mã nguồn của riêng bạn.</p></div>
+      <div class="part"><span class="svc">Render</span><span class="role">Ngôi nhà</span><p>Máy chủ chạy bot suốt ngày đêm.</p></div>
+      <div class="part"><span class="svc">UptimeRobot</span><span class="role">Đồng hồ báo thức</span><p>Gọi Render 5 phút một lần để máy chủ không ngủ.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="dang-ky">
+    <h2 class="sec" id="dang-ky">Bảng đăng ký nhanh</h2>
+    <p class="sec-lede">Bấm nút là mở thẳng trang đăng ký. Nên đọc hướng dẫn từng bước bên dưới để biết cần lấy gì ở mỗi trang.</p>
+    <ul class="signup">
+      <li><div class="nm">Gmail<small>Email dùng để đăng ký mọi thứ</small></div><span class="chip req">Bắt buộc</span><a class="btn sm" href="https://accounts.google.com/signup" target="_blank" rel="noopener">Đăng ký <span class="ext">↗</span></a></li>
+      <li><div class="nm">Telegram<small>Nơi nhắn tin với bot</small></div><span class="chip req">Bắt buộc</span><a class="btn sm" href="https://telegram.org/apps" target="_blank" rel="noopener">Tải app <span class="ext">↗</span></a></li>
+      <li><div class="nm">GitHub<small>Bản sao mã nguồn của bạn</small></div><span class="chip req">Bắt buộc</span><a class="btn sm" href="https://github.com/signup" target="_blank" rel="noopener">Đăng ký <span class="ext">↗</span></a></li>
+      <li><div class="nm">Supabase<small>Cơ sở dữ liệu</small></div><span class="chip req">Bắt buộc</span><a class="btn sm" href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener">Đăng ký <span class="ext">↗</span></a></li>
+      <li><div class="nm">Google AI Studio<small>API key Gemini, bộ não chính</small></div><span class="chip req">Bắt buộc</span><a class="btn sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Lấy key <span class="ext">↗</span></a></li>
+      <li><div class="nm">Render<small>Máy chủ chạy bot</small></div><span class="chip req">Bắt buộc</span><a class="btn sm" href="https://dashboard.render.com/register" target="_blank" rel="noopener">Đăng ký <span class="ext">↗</span></a></li>
+      <li><div class="nm">UptimeRobot<small>Giữ bot luôn thức</small></div><span class="chip rec">Rất nên có</span><a class="btn sm" href="https://dashboard.uptimerobot.com/sign-up" target="_blank" rel="noopener">Đăng ký <span class="ext">↗</span></a></li>
+      <li><div class="nm">Groq<small>AI dự phòng, chép lời tin thoại nhanh</small></div><span class="chip rec">Nên có</span><a class="btn sm" href="https://console.groq.com/keys" target="_blank" rel="noopener">Lấy key <span class="ext">↗</span></a></li>
+      <li><div class="nm">OpenRouter<small>AI dự phòng thêm</small></div><span class="chip rec">Nên có</span><a class="btn sm" href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">Lấy key <span class="ext">↗</span></a></li>
+      <li><div class="nm">Tavily<small>Tra cứu web</small></div><span class="chip rec">Nên có</span><a class="btn sm" href="https://app.tavily.com" target="_blank" rel="noopener">Lấy key <span class="ext">↗</span></a></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="cac-buoc">
+    <h2 class="sec" id="cac-buoc">Làm từng bước</h2>
+    <p class="sec-lede">Làm theo thứ tự. Xong bước nào thì tích ô cuối bước đó, thanh trên cùng sẽ ghi lại tiến độ trên trình duyệt này.</p>
+
+    <ol class="steps">
+
+      <!-- Bước 0 -->
+      <li class="step" id="buoc-0">
+        <div class="step-num" aria-hidden="true"><span class="n">0</span><span class="tick">✓</span></div>
+        <div class="card">
+          <div class="step-head"><h2>Mở sổ ghi chép</h2><div class="meta"><span class="chip opt">Chuẩn bị</span><span class="time">2 phút</span></div></div>
+          <p>Trong lúc làm bạn sẽ nhận được nhiều mã dài. Mở <b>Notepad</b> (Windows) hoặc <b>Ghi chú</b> (Mac, điện thoại), dán mẫu dưới đây vào. Xong bước nào thì điền giá trị của bước đó vào sau dấu <code>=</code>.</p>
+          <pre class="box" id="so-ghi-chep">TELEGRAM_TOKEN=
+ALLOWED_USER_ID=
+DATABASE_URL=
+GOOGLE_AI_STUDIO_API_KEY_1=
+SETTINGS_ENC_KEY=
+ADMIN_USER=
+ADMIN_PASS=
+GROQ_API_KEY=
+OPENROUTER_API_KEY=
+TAVILY_API_KEY=</pre>
+          <div class="actions"><button class="btn primary" type="button" data-copy="#so-ghi-chep">Copy mẫu sổ ghi chép</button></div>
+          <div class="note warn"><b>Các mã này giống chìa khoá nhà.</b> Không gửi cho ai, không chụp màn hình đăng lên mạng, không dán vào file nào trên GitHub. Cất sổ ở nơi an toàn vì sau này còn cần khi sửa cấu hình.</div>
+          <label class="done"><input type="checkbox" id="done-0"> Mình đã mở sổ và dán mẫu</label>
+        </div>
+      </li>
+
+      <!-- Bước 1 -->
+      <li class="step" id="buoc-1">
+        <div class="step-num" aria-hidden="true"><span class="n">1</span><span class="tick">✓</span></div>
+        <div class="card">
+          <div class="step-head"><h2>Gmail</h2><div class="meta"><span class="chip req">Bắt buộc</span><span class="time">5 phút</span></div></div>
+          <div class="actions"><a class="btn primary" href="https://accounts.google.com/signup" target="_blank" rel="noopener">Tạo Gmail mới <span class="ext">↗</span></a></div>
+          <ol class="todo">
+            <li>Đã có Gmail thì bỏ qua bước này, tích ô bên dưới là xong.</li>
+            <li>Chưa có: bấm nút trên, điền họ tên, ngày sinh, chọn địa chỉ Gmail, đặt mật khẩu và xác minh số điện thoại.</li>
+          </ol>
+          <div class="note info">Dùng <b>cùng một Gmail</b> cho mọi bước sau. Hầu hết các trang có nút <b>Continue with Google</b> (đăng nhập bằng Google): bấm là xong, không phải nhớ thêm mật khẩu.</div>
+          <label class="done"><input type="checkbox" id="done-1"> Mình đã có Gmail</label>
+        </div>
+      </li>
+
+      <!-- Bước 2 -->
+      <li class="step" id="buoc-2">
+        <div class="step-num" aria-hidden="true"><span class="n">2</span><span class="tick">✓</span></div>
+        <div class="card">
+          <div class="step-head"><h2>Telegram: tạo bot và lấy ID của bạn</h2><div class="meta"><span class="chip req">Bắt buộc</span><span class="time">10 phút</span></div></div>
+          <div class="actions">
+            <a class="btn" href="https://telegram.org/apps" target="_blank" rel="noopener">Tải Telegram <span class="ext">↗</span></a>
+            <a class="btn primary" href="https://t.me/BotFather" target="_blank" rel="noopener">Mở BotFather <span class="ext">↗</span></a>
+            <a class="btn primary" href="https://t.me/userinfobot" target="_blank" rel="noopener">Mở userinfobot <span class="ext">↗</span></a>
+          </div>
+
+          <h3 class="sub">2a. Tạo bot với BotFather</h3>
+          <ol class="todo">
+            <li>Cài Telegram trên điện thoại (hoặc máy tính) và đăng ký bằng số điện thoại.</li>
+            <li>Bấm <b>Mở BotFather</b>. Kiểm tra tài khoản có <b>dấu tích xanh</b> rồi bấm <b>Start</b>.</li>
+            <li>Gõ <code>/newbot</code> và gửi. Trả lời hai câu hỏi như đoạn chat mẫu dưới đây.</li>
+          </ol>
+          <div class="chat" aria-label="Đoạn chat mẫu với BotFather">
+            <div class="chat-head">
+              <div class="avatar bf" aria-hidden="true">BF</div>
+              <div><b>BotFather</b><small>BotFather trả lời bằng tiếng Anh, dòng xám là nghĩa</small></div>
+            </div>
+            <div class="bubble me"><code>/newbot</code></div>
+            <div class="bubble bot">Alright, a new bot. How are we going to call it? Please choose a name for your bot.<span class="tr">Nghĩa là: đặt tên hiển thị cho bot.</span></div>
+            <div class="bubble me">Lan Anh</div>
+            <div class="bubble bot">Good. Now let's choose a username for your bot. It must end in `bot`.<span class="tr">Nghĩa là: chọn username viết liền, không dấu, kết thúc bằng "bot". Bị báo trùng thì thử tên khác.</span></div>
+            <div class="bubble me">lananh_cuatoi_bot</div>
+            <div class="bubble bot">Done! Congratulations on your new bot… Use this token to access the HTTP API: <code>1234567890:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw</code><span class="tr">Đoạn mã có dấu hai chấm này là token của bot.</span></div>
+          </div>
+          <div class="result">
+            <span class="label">Bạn nhận được</span>
+            <code>1234567890:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw</code>
+            <span class="to">Ghi vào sổ dòng <b>TELEGRAM_TOKEN</b></span>
+          </div>
+
+          <h3 class="sub">2b. Lấy ID Telegram của bạn</h3>
+          <p>Bot chỉ trả lời đúng một người là bạn, và nhận ra bạn qua <b>ID</b>: một dãy số, khác với @username.</p>
+          <ol class="todo">
+            <li>Bấm <b>Mở userinfobot</b>, rồi bấm <b>Start</b>.</li>
+            <li>Bot trả về một dòng dạng <code>Id: 123456789</code>.</li>
+          </ol>
+          <div class="result">
+            <span class="label">Bạn nhận được</span>
+            <code>123456789</code>
+            <span class="to">Ghi vào sổ dòng <b>ALLOWED_USER_ID</b> (chỉ ghi dãy số)</span>
+          </div>
+          <label class="done"><input type="checkbox" id="done-2"> Mình đã có token bot và ID</label>
+        </div>
+      </li>
+
+      <!-- Bước 3 -->
+      <li class="step" id="buoc-3">
+        <div class="step-num" aria-hidden="true"><span class="n">3</span><span class="tick">✓</span></div>
+        <div class="card">
+          <div class="step-head"><h2>GitHub: tạo bản sao mã nguồn</h2><div class="meta"><span class="chip req">Bắt buộc</span><span class="time">15 phút</span></div></div>
+          <div class="actions">
+            <a class="btn" href="https://github.com/signup" target="_blank" rel="noopener">Tạo tài khoản GitHub <span class="ext">↗</span></a>
+            <a class="btn primary" href="https://github.com/traique/lananh/fork" target="_blank" rel="noopener">Fork repo lananh <span class="ext">↗</span></a>
+          </div>
+          <ol class="todo">
+            <li><b>Tạo tài khoản:</b> nhập Gmail, đặt mật khẩu, chọn username, giải câu đố, nhập mã gửi về email. Được hỏi gói thì chọn <b>Free</b>.</li>
+            <li><b>Fork:</b> bấm <b>Fork repo lananh</b>, rồi bấm <b>Create fork</b>. Bạn có bản sao riêng tại <code>github.com/&lt;username&gt;/lananh</code>.</li>
+          </ol>
+
+          <div class="tool">
+            <div class="field">
+              <label for="gh-user">Điền username GitHub của bạn để mở đúng trang</label>
+              <input type="text" id="gh-user" placeholder="ví dụ: nguyenvana" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </div>
+            <div class="actions">
+              <a class="btn" data-gh-path="/actions" aria-disabled="true">Mở tab Actions của bạn <span class="ext">↗</span></a>
+              <a class="btn" data-gh-path="/edit/main/render.yaml" aria-disabled="true">Mở render.yaml để sửa <span class="ext">↗</span></a>
+            </div>
+            <p class="small muted" id="gh-hint">Hai nút trên sáng lên khi bạn điền username.</p>
+          </div>
+
+          <ol class="todo" start="3">
+            <li><b>Bật kiểm tra tự động:</b> bấm <b>Mở tab Actions của bạn</b>, rồi bấm nút xanh <b>I understand my workflows, go ahead and enable them</b>. Render chỉ cập nhật bot khi GitHub kiểm tra code xong và báo đạt.</li>
+            <li><b>Tắt Zalo và Zoom cho lần chạy đầu:</b> bấm <b>Mở render.yaml để sửa</b>. Nhấn <kbd>Ctrl</kbd> + <kbd>F</kbd> (Mac: <kbd>Cmd</kbd> + <kbd>F</kbd>), tìm <code>ZALO_ENABLED</code>. Ở dòng ngay bên dưới, chỉ đổi chữ <code>true</code> thành <code>false</code>, giữ nguyên dấu ngoặc kép và khoảng trắng đầu dòng:</li>
+          </ol>
+          <div class="diff" aria-label="Sửa true thành false">
+            <div class="del"><span>Trước</span><code>value: "true"</code></div>
+            <div class="add"><span>Sau</span><code>value: "false"</code></div>
+          </div>
+          <ol class="todo" start="5">
+            <li>Tìm tiếp <code>ZOOM_ENABLED</code> và sửa y như vậy.</li>
+            <li>Bấm nút xanh <b>Commit changes...</b>, rồi bấm <b>Commit changes</b> lần nữa trong hộp thoại.</li>
+          </ol>
+          <div class="note warn"><b>Đừng bỏ qua bước sửa này.</b> Cấu hình mặc định đang bật Zoom. Bạn chưa có tài khoản Zoom mà để nguyên thì bot báo thiếu cấu hình và không khởi động được. Zalo sẽ bật lại sau, khi bot đã chạy ổn.</div>
+          <label class="done"><input type="checkbox" id="done-3"> Mình đã fork, bật Actions và sửa render.yaml</label>
+        </div>
+      </li>
+
+      <!-- Bước 4 -->
+      <li class="step" id="buoc-4">
+        <div class="step-num" aria-hidden="true"><span class="n">4</span><span class="tick">✓</span></div>
+        <div class="card">
+          <div class="step-head"><h2>Supabase: tạo cơ sở dữ liệu</h2><div class="meta"><span class="chip req">Bắt buộc</span><span class="time">10 phút</span></div></div>
+          <div class="actions">
+            <a class="btn primary" href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener">Đăng ký Supabase <span class="ext">↗</span></a>
+            <a class="btn" href="https://supabase.com/dashboard/projects" target="_blank" rel="noopener">Mở danh sách dự án <span class="ext">↗</span></a>
+          </div>
+          <h3 class="sub">4a. Tạo dự án</h3>
+          <ol class="todo">
+            <li>Đăng ký bằng <b>Continue with GitHub</b> (dùng luôn tài khoản vừa tạo). Được hỏi tạo Organization thì đặt tên tuỳ ý, chọn gói <b>Free</b>.</li>
+            <li>Bấm <b>New project</b>. <b>Project name:</b> <code>lananh</code>.</li>
+            <li><b>Database Password:</b> dùng mật khẩu <b>chỉ gồm chữ và số</b>. Bấm <b>Tạo mật khẩu database</b> ở ô bên dưới rồi dán vào, đừng dùng nút Generate a password của Supabase (mật khẩu đó có thể chứa ký tự đặc biệt như <code>@ # % / ? &amp;</code>, làm hỏng chuỗi kết nối). <b>Chép mật khẩu vào sổ ngay</b>, vì Supabase không hiện lại.</li>
+            <li><b>Region:</b> chọn <b>Southeast Asia (Singapore)</b>, gần máy chủ Render nhất. Bấm <b>Create new project</b> và chờ 1-2 phút.</li>
+          </ol>
+          <div class="tool">
+            <span class="label">Mật khẩu database · chỉ gồm chữ và số</span>
+            <div class="row"><input type="text" id="db-pw-gen" class="mono" readonly placeholder="Bấm “Tạo mật khẩu database”"><button class="btn primary sm" type="button" id="gen-db-pw">Tạo mật khẩu database</button><button class="btn sm" type="button" data-copy="#db-pw-gen">Copy</button></div>
+            <p class="small muted">Mật khẩu này cũng được điền sẵn vào ô ghép chuỗi ở bước 4b.</p>
+          </div>
+          <h3 class="sub">4b. Lấy chuỗi kết nối</h3>
+          <ol class="todo">
+            <li>Trong dự án, bấm nút <b>Connect</b> trên thanh trên cùng. Không thấy thì vào <b>Project Settings → Database</b>.</li>
+            <li>Ở mục <b>Connection string</b>, chọn dạng <b>URI</b> và chọn <b>Session pooler</b>. Không chọn "Direct connection" vì Render không kết nối được kiểu đó.</li>
+            <li>Copy chuỗi, dán vào ô dưới đây cùng mật khẩu. Trang tự ghép và kiểm tra giúp bạn.</li>
+          </ol>
+          <div class="tool">
+            <div class="field">
+              <label for="db-uri">Chuỗi copy từ Supabase</label>
+              <input type="text" id="db-uri" class="mono" placeholder="postgresql://postgres.abcd:[YOUR-PASSWORD]@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="db-pw">Mật khẩu database (bước 4a)</label>
+              <input type="password" id="db-pw" placeholder="mật khẩu chỉ gồm chữ và số" autocomplete="off">
+            </div>
+            <ul class="checks" id="db-checks">
+              <li data-check="pooler">Là chuỗi Session pooler (có <code>pooler.supabase.com</code>)</li>
+              <li data-check="port">Kết thúc bằng <code>:5432/postgres</code></li>
+              <li data-check="pw">Đã thay <code>[YOUR-PASSWORD]</code> bằng mật khẩu, không còn dấu <code>[ ]</code></li>
+            </ul>
+            <div class="field">
+              <label for="db-out">DATABASE_URL hoàn chỉnh</label>
+              <div class="row"><input type="text" id="db-out" class="mono" readonly placeholder="Điền hai ô trên, kết quả hiện ở đây"><button class="btn sm" type="button" data-copy="#db-out">Copy</button></div>
+            </div>
+            <p class="small muted">Mật khẩu có ký tự đặc biệt thì trang tự mã hoá (ví dụ <code>#</code> thành <code>%23</code>) để chuỗi vẫn dùng được. Trang ghép chuỗi ngay trên máy bạn, không lưu lại và không gửi đi đâu.</p>
+          </div>
+          <div class="result">
+            <span class="label">Bạn nhận được</span>
+            <code>postgresql://postgres.abcd:Abc123xyz@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres</code>
+            <span class="to">Ghi vào sổ dòng <b>DATABASE_URL</b>. Bot tự tạo bảng ở lần chạy đầu, bạn không phải làm gì thêm.</span>
+          </div>
+          <label class="done"><input type="checkbox" id="done-4"> Mình đã có DATABASE_URL</label>
+        </div>
+      </li>
+
+      <!-- Bước 5 -->
+      <li class="step" id="buoc-5">
+        <div class="step-num" aria-hidden="true"><span class="n">5</span><span class="tick">✓</span></div>
+        <div class="card">
+          <div class="step-head"><h2>Google AI Studio: bộ não Gemini</h2><div class="meta"><span class="chip req">Bắt buộc</span><span class="time">3 phút</span></div></div>
+          <div class="actions"><a class="btn primary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Lấy API key Gemini <span class="ext">↗</span></a></div>
+          <ol class="todo">
+            <li>Đăng nhập bằng Gmail, đồng ý điều khoản.</li>
+            <li>Bấm <b>Create API key</b>. Được hỏi chọn project thì chọn project gợi ý hoặc tạo mới.</li>
+            <li>Copy key vừa tạo.</li>
+          </ol>
+          <div class="result">
+            <span class="label">Bạn nhận được</span>
+            <code>AIzaSyD…</code>
+            <span class="to">Ghi vào sổ dòng <b>GOOGLE_AI_STUDIO_API_KEY_1</b></span>
+          </div>
+          <p class="small muted">Gói miễn phí giới hạn số lượt mỗi ngày nhưng đủ cho một người dùng. Khi hết lượt, bot tự chuyển sang AI dự phòng ở bước 6.</p>
+          <label class="done"><input type="checkbox" id="done-5"> Mình đã có key Gemini</label>
+        </div>
+      </li>
+
+      <!-- Bước 6 -->
+      <li class="step" id="buoc-6">
+        <div class="step-num" aria-hidden="true"><span class="n">6</span><span class="tick">✓</span></div>
+        <div class="card">
+          <div class="step-head"><h2>AI dự phòng và tra cứu web</h2><div class="meta"><span class="chip rec">Nên có</span><span class="time">10 phút</span></div></div>
+          <p>Ba dịch vụ miễn phí, mỗi cái 2-3 phút. Có đủ thì khi một AI hết lượt hoặc lỗi, bot vẫn trả lời được. Cả ba đều đăng nhập được bằng Google.</p>
+          <div class="trio">
+            <div class="mini">
+              <h3>Groq</h3>
+              <p>AI dự phòng, chép lời tin nhắn thoại nhanh. Không có Groq bot vẫn nghe tin thoại bằng Gemini, nhưng tốn thêm lượt. Bấm <b>Create API Key</b>, đặt tên <code>lananh</code>. Key chỉ hiện một lần, copy ngay.</p>
+              <code>gsk_…</code>
+              <span class="small muted">Sổ: <b>GROQ_API_KEY</b></span>
+              <a class="btn primary sm" href="https://console.groq.com/keys" target="_blank" rel="noopener">Lấy key Groq <span class="ext">↗</span></a>
+            </div>
+            <div class="mini">
+              <h3>OpenRouter</h3>
+              <p>AI dự phòng thêm, dùng model miễn phí (khoảng 50 lượt/ngày), không cần nạp tiền. Bấm <b>Create Key</b>, copy ngay.</p>
+              <code>sk-or-v1-…</code>
+              <span class="small muted">Sổ: <b>OPENROUTER_API_KEY</b></span>
+              <a class="btn primary sm" href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">Lấy key OpenRouter <span class="ext">↗</span></a>
+            </div>
+            <div class="mini">
+              <h3>Tavily</h3>
+              <p>Giúp bot tra tin tức và thông tin mới trên web. 1000 lượt mỗi tháng. Key hiện sẵn ở trang chính, bấm copy.</p>
+              <code>tvly-…</code>
+              <span class="small muted">Sổ: <b>TAVILY_API_KEY</b></span>
+              <a class="btn primary sm" href="https://app.tavily.com" target="_blank" rel="noopener">Lấy key Tavily <span class="ext">↗</span></a>
+            </div>
+          </div>
+          <label class="done"><input type="checkbox" id="done-6"> Mình đã lấy xong (hoặc tạm bỏ qua)</label>
+        </div>
+      </li>
+
+      <!-- Bước 7 -->
+      <li class="step" id="buoc-7">
+        <div class="step-num" aria-hidden="true"><span class="n">7</span><span class="tick">✓</span></div>
+        <div class="card">
+          <div class="step-head"><h2>Tạo khoá mã hoá và mật khẩu quản trị</h2><div class="meta"><span class="chip req">Bắt buộc</span><span class="time">2 phút</span></div></div>
+          <p>Hai thứ này bạn tự tạo, không cần đăng ký ở đâu. Bấm nút là có, mã được tạo ngay trên máy bạn và không gửi đi đâu.</p>
+          <div class="tool">
+            <span class="label">Khoá mã hoá · SETTINGS_ENC_KEY</span>
+            <p class="small">Bot dùng khoá này để mã hoá thông tin nhạy cảm trước khi lưu vào Supabase. Khoá đúng có 44 ký tự và kết thúc bằng dấu <code>=</code>.</p>
+            <div class="row"><input type="text" id="enc-key" class="mono" readonly placeholder="Bấm “Tạo khoá”"><button class="btn primary sm" type="button" id="gen-key">Tạo khoá</button><button class="btn sm" type="button" data-copy="#enc-key">Copy</button></div>
+          </div>
+          <div class="note warn"><b>Tạo một lần, giữ mãi.</b> Chỉ dùng đúng một khoá: khoá bạn đã chép vào sổ và điền lên Render. Mất hoặc đổi khoá sau khi bot đã chạy thì phiên đăng nhập Zalo và các cài đặt bí mật đã lưu không đọc lại được nữa.</div>
+          <div class="tool">
+            <span class="label">Trang quản trị · ADMIN_USER và ADMIN_PASS</span>
+            <p class="small">Bot có trang web quản trị để xem AI nào đang chạy, lượt dùng, bộ nhớ máy chủ. Tên đăng nhập bạn tự đặt, ví dụ <code>chubot</code>. Mật khẩu nên dài và ngẫu nhiên:</p>
+            <div class="row"><input type="text" id="admin-pass" class="mono" readonly placeholder="Bấm “Tạo mật khẩu”"><button class="btn primary sm" type="button" id="gen-pass">Tạo mật khẩu</button><button class="btn sm" type="button" data-copy="#admin-pass">Copy</button></div>
+          </div>
+          <div class="result">
+            <span class="label">Ghi vào sổ</span>
+            <span class="to"><b>SETTINGS_ENC_KEY</b>, <b>ADMIN_USER</b>, <b>ADMIN_PASS</b></span>
+          </div>
+          <label class="done"><input type="checkbox" id="done-7"> Mình đã chép khoá và mật khẩu vào sổ</label>
+        </div>
+      </li>
+
+      <!-- Bước 8 -->
+      <li class="step" id="buoc-8">
+        <div class="step-num" aria-hidden="true"><span class="n">8</span><span class="tick">✓</span></div>
+        <div class="card">
+          <div class="step-head"><h2>Render: đưa bot lên mạng</h2><div class="meta"><span class="chip req">Bắt buộc</span><span class="time">20 phút, phần lớn là chờ</span></div></div>
+          <div class="actions">
+            <a class="btn" href="https://dashboard.render.com/register" target="_blank" rel="noopener">Đăng ký Render <span class="ext">↗</span></a>
+            <a class="btn primary" href="https://dashboard.render.com/select-repo?type=blueprint" target="_blank" rel="noopener">Tạo Blueprint <span class="ext">↗</span></a>
+          </div>
+          <ol class="todo">
+            <li>Bấm <b>Đăng ký Render</b>, chọn đăng nhập bằng <b>GitHub</b>, rồi bấm <b>Authorize</b>.</li>
+            <li>Bấm <b>Tạo Blueprint</b> (hoặc trong Render bấm <b>New +</b> → <b>Blueprint</b>). Được hỏi thì cho phép Render truy cập repo <b>lananh</b>, rồi chọn repo <code>&lt;username&gt;/lananh</code> của bạn.</li>
+            <li><b>Blueprint Name:</b> <code>lananh</code>, branch để <code>main</code>.</li>
+            <li>Render đọc file cấu hình có sẵn trong repo và hiện danh sách ô cần điền. Điền theo bảng dưới, lấy giá trị từ sổ:</li>
+          </ol>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Ô trên Render</th><th>Điền gì</th></tr></thead>
+              <tbody>
+                <tr><td><code>TELEGRAM_TOKEN</code></td><td>Token bot (bước 2a)</td></tr>
+                <tr><td><code>ALLOWED_USER_ID</code></td><td>ID của bạn (bước 2b)</td></tr>
+                <tr><td><code>DATABASE_URL</code></td><td>Chuỗi kết nối (bước 4b)</td></tr>
+                <tr><td><code>GOOGLE_AI_STUDIO_API_KEY_1</code></td><td>Key Gemini (bước 5)</td></tr>
+                <tr><td><code>SETTINGS_ENC_KEY</code></td><td>Khoá mã hoá (bước 7)</td></tr>
+                <tr><td><code>ADMIN_USER</code>, <code>ADMIN_PASS</code></td><td>Tài khoản quản trị (bước 7)</td></tr>
+                <tr><td><code>GROQ_API_KEY</code>, <code>OPENROUTER_API_KEY</code>, <code>TAVILY_API_KEY</code></td><td>Từ bước 6, chưa có thì để trống</td></tr>
+                <tr class="blank"><td>Mọi ô còn lại: <code>ROUTER9_…</code>, <code>ZALO_…</code>, <code>ZOOM_…</code>, <code>FACEBOOK_…</code>, <code>GITHUB_RAG_TOKEN</code>, <code>AGNES_API_KEY</code>, <code>GOOGLE_AI_STUDIO_API_KEY_2</code></td><td><b>Để trống</b></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ol class="todo" start="5">
+            <li>Bấm <b>Apply</b> (hoặc <b>Deploy Blueprint</b>). Các mã <code>WEBHOOK_SECRET</code>, <code>DIAGNOSE_SECRET</code>, <code>ZALO_BRIDGE_SECRET</code> do Render tự tạo.</li>
+            <li>Lần đầu mất khoảng <b>10-15 phút</b>. Bấm vào service <b>lananh</b>, mở tab <b>Logs</b> để xem tiến trình.</li>
+            <li>Ở đầu trang service có địa chỉ dạng <code>https://lananh-xxxx.onrender.com</code>. Đó là nhà của bot. Dán vào ô dưới để các nút kiểm tra ở bước 9 và 10 trỏ đúng chỗ.</li>
+          </ol>
+          <div class="tool">
+            <div class="field">
+              <label for="render-url">Địa chỉ bot trên Render</label>
+              <input type="url" id="render-url" class="mono" placeholder="https://lananh-xxxx.onrender.com" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+          <p class="small muted">Gói Free của Render không mất tiền. Chỉ tạo <b>một</b> service: gói Free có 750 giờ mỗi tháng, vừa đủ cho một bot chạy 24/7.</p>
+          <label class="done"><input type="checkbox" id="done-8"> Render đã dựng xong, mình có địa chỉ bot</label>
+        </div>
+      </li>
+
+      <!-- Bước 9 -->
+      <li class="step" id="buoc-9">
+        <div class="step-num" aria-hidden="true"><span class="n">9</span><span class="tick">✓</span></div>
+        <div class="card">
+          <div class="step-head"><h2>Kiểm tra bot đã chạy</h2><div class="meta"><span class="chip req">Bắt buộc</span><span class="time">5 phút</span></div></div>
+          <p>Khi tab <b>Logs</b> hiện dòng <code>Webhook đã set tới: https://…</code> và service chuyển sang <b>Live</b> màu xanh, kiểm tra bốn chỗ:</p>
+          <div class="actions">
+            <a class="btn" data-render-path="/" aria-disabled="true">Mở trang chủ <span class="ext">↗</span></a>
+            <a class="btn" data-render-path="/healthz" aria-disabled="true">Kiểm tra database <span class="ext">↗</span></a>
+            <a class="btn" data-render-path="/admin" aria-disabled="true">Mở trang quản trị <span class="ext">↗</span></a>
+          </div>
+          <p class="small muted" id="render-hint">Các nút trên sáng lên khi bạn điền địa chỉ bot ở bước 8.</p>
+          <ol class="todo">
+            <li><b>Trang chủ</b> hiện ra là máy chủ đã chạy.</li>
+            <li><b>Kiểm tra database</b> phải hiện <code>{"status":"ok","db":"ok"}</code>.</li>
+            <li><b>Telegram:</b> tìm bot theo username ở bước 2a, bấm <b>Start</b>, rồi thử <code>chào em</code>, <code>/help</code> (xem các lệnh) và <code>/status</code> (xem AI nào đang hoạt động).</li>
+            <li><b>Trang quản trị:</b> đăng nhập bằng <code>ADMIN_USER</code> và <code>ADMIN_PASS</code>.</li>
+          </ol>
+          <div class="chat" aria-label="Ví dụ lần chào đầu tiên">
+            <div class="chat-head">
+              <div class="avatar" aria-hidden="true">LA</div>
+              <div><b>Lan Anh</b><small>lần chào đầu tiên</small></div>
+            </div>
+            <div class="bubble me">chào em</div>
+            <div class="bubble bot">Dạ em chào anh! Em là Lan Anh, trợ lý của anh đây. Hôm nay anh cần em giúp gì nè?</div>
+            <p class="chat-note">Ví dụ minh hoạ. Bot trả lời được là bạn đã thành công.</p>
+          </div>
+          <label class="done"><input type="checkbox" id="done-9"> Bot đã trả lời mình trên Telegram</label>
+        </div>
+      </li>
+
+      <!-- Bước 10 -->
+      <li class="step" id="buoc-10">
+        <div class="step-num" aria-hidden="true"><span class="n">10</span><span class="tick">✓</span></div>
+        <div class="card">
+          <div class="step-head"><h2>UptimeRobot: giữ bot luôn thức</h2><div class="meta"><span class="chip rec">Rất nên có</span><span class="time">5 phút</span></div></div>
+          <p>Render Free <b>tự ngủ sau 15 phút</b> không có ai gọi. Khi bot ngủ, tin nhắn đầu tiên phải chờ gần một phút, bản tin sáng và nhắc việc có thể bị trễ. UptimeRobot gọi bot 5 phút một lần để bot luôn thức.</p>
+          <div class="actions"><a class="btn primary" href="https://dashboard.uptimerobot.com/sign-up" target="_blank" rel="noopener">Đăng ký UptimeRobot <span class="ext">↗</span></a></div>
+          <ol class="todo">
+            <li>Đăng ký bằng Gmail, xác nhận email.</li>
+            <li>Bấm <b>New monitor</b> (hoặc <b>Add New Monitor</b>). <b>Monitor Type:</b> <code>HTTP(s)</code>, <b>Friendly Name:</b> <code>lananh</code>, <b>Monitoring Interval:</b> <code>5 minutes</code>.</li>
+            <li><b>URL:</b> dán địa chỉ dưới đây (có dấu <code>/</code> ở cuối), rồi bấm <b>Create Monitor</b>.</li>
+          </ol>
+          <div class="tool">
+            <div class="field">
+              <label for="up-1">Monitor 1, giữ bot thức</label>
+              <div class="row"><input type="text" id="up-1" class="mono" readonly placeholder="Điền địa chỉ bot ở bước 8"><button class="btn sm" type="button" data-copy="#up-1">Copy</button></div>
+            </div>
+            <div class="field">
+              <label for="up-2">Monitor 2 (nên có), báo email khi bot hoặc database gặp sự cố</label>
+              <div class="row"><input type="text" id="up-2" class="mono" readonly placeholder="Điền địa chỉ bot ở bước 8"><button class="btn sm" type="button" data-copy="#up-2">Copy</button></div>
+            </div>
+          </div>
+          <label class="done"><input type="checkbox" id="done-10"> Mình đã tạo monitor</label>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section class="finish" id="xong" aria-labelledby="xong-tieu-de">
+    <h2 id="xong-tieu-de">Xong phần chính!</h2>
+    <p>Từ giờ bot chạy 24/7 và bạn nhắn với Lan Anh qua Telegram. Các phần dưới đây là tuỳ chọn.</p>
+  </section>
+
+  <section class="extra" aria-labelledby="zalo">
+    <h2 class="sec" id="zalo">Thêm: dùng bot qua Zalo</h2>
+    <p class="sec-lede">Chỉ làm khi bot Telegram đã chạy ổn. Cần thêm <b>một tài khoản Zalo riêng cho bot</b>, đăng ký bằng số điện thoại khác. Kết nối Zalo dùng thư viện không chính thức, nên đừng dùng tài khoản Zalo chính của bạn làm bot.</p>
+    <div class="card">
+      <ol class="todo">
+        <li>Mở lại <b>render.yaml để sửa</b> (bước 3), đổi <code>ZALO_ENABLED</code> về <code>"true"</code>, bấm <b>Commit changes</b>. Render tự cập nhật sau khi GitHub kiểm tra xong, khoảng 15-20 phút.</li>
+        <li>Trong Telegram, nhắn bot <code>/zalo</code>. Bot gửi một mã QR.</li>
+        <li>Trên điện thoại đang đăng nhập <b>Zalo của bot</b>, dùng chức năng quét QR của Zalo, quét mã đó và xác nhận đăng nhập.</li>
+        <li>Nhắn bot Telegram <code>/zalo</code> lần nữa để nhận mã ghép đôi 6 số.</li>
+        <li>Từ <b>Zalo của bạn</b>, nhắn cho tài khoản Zalo bot: <code>/pair 123456</code> (thay bằng mã vừa nhận). Mã dùng một lần, hết hạn sau 5 phút. Xong là bạn thành admin của bot Zalo.</li>
+      </ol>
+      <div class="actions">
+        <a class="btn" data-gh-path="/edit/main/render.yaml" aria-disabled="true">Mở render.yaml để sửa <span class="ext">↗</span></a>
+        <a class="btn" href="https://github.com/traique/lananh/blob/main/docs/zalo.md" target="_blank" rel="noopener">Cho người thân dùng chung bot Zalo <span class="ext">↗</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="extra" aria-labelledby="tuy-chon">
+    <h2 class="sec" id="tuy-chon">Thêm: các tuỳ chọn khác</h2>
+    <div class="trio">
+      <div class="mini"><h3>Gấp đôi lượt Gemini</h3><p>Lấy thêm một key bằng <b>một Gmail khác</b>, điền vào <code>GOOGLE_AI_STUDIO_API_KEY_2</code> trên Render.</p><a class="btn sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Lấy key thứ hai <span class="ext">↗</span></a></div>
+      <div class="mini"><h3>Sao lưu dữ liệu</h3><p>Sao lưu database hằng ngày bằng GitHub Actions, miễn phí.</p><a class="btn sm" href="https://github.com/traique/lananh/blob/main/docs/backup-restore.md" target="_blank" rel="noopener">Xem cách làm <span class="ext">↗</span></a></div>
+      <div class="mini"><h3>Facebook Page, Zoom</h3><p>Đăng bài từ nhóm Zalo lên Page, nhắn bot qua Zoom. Dành cho người đã quen.</p><a class="btn sm" href="https://github.com/traique/lananh/blob/main/docs/zalo.md" target="_blank" rel="noopener">Xem hướng dẫn <span class="ext">↗</span></a></div>
+    </div>
+    <p class="small muted">Thêm hoặc sửa key sau này: Render → service <b>lananh</b> → <b>Environment</b> → sửa giá trị → <b>Save, rebuild, and deploy</b>. Ô <code>ROUTER9_…</code> dành cho người tự dựng gateway 9Router, người mới cứ để trống.</p>
+  </section>
+
+  <section aria-labelledby="loi">
+    <h2 class="sec" id="loi">Gặp lỗi? Bấm vào dòng giống tình huống của bạn</h2>
+    <p class="sec-lede">Xem lỗi ở Render → service <b>lananh</b> → tab <b>Logs</b>.</p>
+    <details><summary>Logs báo <code>Thiếu biến môi trường bắt buộc: ZOOM_…</code></summary><div><p>Bạn chưa làm bước 3 phần sửa render.yaml. Đổi <code>ZOOM_ENABLED</code> thành <code>"false"</code> rồi Commit.</p></div></details>
+    <details><summary>Logs báo <code>Thiếu biến môi trường bắt buộc: TELEGRAM_TOKEN</code> (hoặc biến khác)</summary><div><p>Ô đó đang trống. Vào <b>Environment</b>, điền lại theo sổ, bấm <b>Save, rebuild, and deploy</b>.</p></div></details>
+    <details><summary>Logs báo <code>SETTINGS_ENC_KEY không hợp lệ</code></summary><div><p>Khoá bị copy thiếu hoặc dính khoảng trắng. Khoá đúng có 44 ký tự, kết thúc bằng <code>=</code>. Nếu bot chưa từng chạy thành công, tạo khoá mới ở bước 7 và điền lại.</p></div></details>
+    <details><summary>Lỗi kết nối database, <code>/healthz</code> báo <code>"db":"down"</code></summary><div><p>Thường do sai mật khẩu, còn sót dấu <code>[ ]</code>, hoặc copy nhầm "Direct connection". Làm lại bước 4b và dùng ô kiểm tra.</p></div></details>
+    <details><summary>Bot không trả lời trên Telegram</summary><div><p>Kiểm tra <code>ALLOWED_USER_ID</code> là <b>dãy số</b> lấy từ userinfobot, không phải @username. Xem Logs có dòng lỗi nào không.</p></div></details>
+    <details><summary>Tin nhắn đầu tiên trả lời rất chậm</summary><div><p>Render đang ngủ. Làm bước 10 (UptimeRobot).</p></div></details>
+    <details><summary>Đã sửa trên GitHub mà Render không cập nhật</summary><div><p>Kiểm tra tab <b>Actions</b> đã bật và lần chạy mới nhất có dấu xanh. Cần gấp thì vào Render → <b>Manual Deploy</b> → <b>Deploy latest commit</b>.</p></div></details>
+    <details><summary>Quên token Telegram</summary><div><p>Nhắn <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a> lệnh <code>/mybots</code>, chọn bot, bấm <b>API Token</b>.</p></div></details>
+    <details><summary>Lỡ để lộ key ra ngoài</summary><div><p>Vào trang dịch vụ đó xoá key cũ, tạo key mới, rồi sửa trên Render → <b>Environment</b>.</p></div></details>
+  </section>
+
+  <section aria-labelledby="cap-nhat">
+    <h2 class="sec" id="cap-nhat">Cập nhật lên bản mới</h2>
+    <div class="card">
+      <ol class="todo">
+        <li>Mở repo fork của bạn trên GitHub, bấm <b>Sync fork</b>, rồi <b>Update branch</b>.</li>
+        <li>GitHub kiểm tra code, xong thì Render tự cập nhật. Bot nhắn báo khi đã lên bản mới; xem lại bằng lệnh <code>/phienban</code>.</li>
+        <li>Nếu GitHub báo xung đột (conflict): chọn <b>Discard commits</b> để lấy đúng bản gốc, rồi làm lại phần sửa render.yaml ở bước 3.</li>
+      </ol>
+      <div class="actions"><a class="btn" data-gh-path="" aria-disabled="true">Mở repo của bạn <span class="ext">↗</span></a></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="an-toan">
+    <h2 class="sec" id="an-toan">Ghi nhớ an toàn</h2>
+    <ul class="safe">
+      <li>Repo fork là <b>công khai</b>, ai cũng xem được. Không bao giờ dán token, key, mật khẩu vào file trên GitHub; key chỉ đặt trong Render → Environment.</li>
+      <li>Không gửi token hay key cho bất kỳ ai, kể cả người tự nhận là hỗ trợ kỹ thuật.</li>
+      <li>Giữ kỹ khoá <code>SETTINGS_ENC_KEY</code> và mật khẩu Supabase.</li>
+      <li>Phân tích cổ phiếu của bot chỉ để tham khảo, không phải lời khuyên đầu tư.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Mã nguồn và tài liệu đầy đủ: <a href="https://github.com/traique/lananh" target="_blank" rel="noopener">github.com/traique/lananh</a>. Giao diện các trang đăng ký có thể đổi theo thời gian; nếu không thấy đúng tên nút, tìm nút có tên tương tự.
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var store = {
+    get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { if (v == null || v === "") window.localStorage.removeItem(k); else window.localStorage.setItem(k, v); } catch (e) {} }
+  };
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* Tiến độ */
+  var steps = Array.prototype.slice.call(document.querySelectorAll(".step"));
+  var boxes = steps.map(function (s) { return s.querySelector(".done input"); });
+  var saved = [];
+  try { saved = JSON.parse(store.get("lananh-guide-done") || "[]"); } catch (e) { saved = []; }
+  boxes.forEach(function (b) {
+    if (saved.indexOf(b.id) !== -1) b.checked = true;
+    b.addEventListener("change", updateProgress);
+  });
+  document.getElementById("total").textContent = String(steps.length);
+  function updateProgress() {
+    var done = [];
+    steps.forEach(function (s, i) {
+      var on = boxes[i].checked;
+      s.classList.toggle("is-done", on);
+      if (on) done.push(boxes[i].id);
+    });
+    document.getElementById("count").textContent = String(done.length);
+    document.getElementById("bar-fill").style.width = (100 * done.length / steps.length) + "%";
+    document.getElementById("next-step").textContent = done.length === steps.length ? "Hoàn thành ✓" : "Tới bước tiếp ↓";
+    store.set("lananh-guide-done", JSON.stringify(done));
+  }
+  updateProgress();
+  document.getElementById("next-step").addEventListener("click", function () {
+    var target = null;
+    for (var i = 0; i < steps.length; i++) { if (!boxes[i].checked) { target = steps[i]; break; } }
+    (target || document.getElementById("xong")).scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+  });
+
+  /* Copy */
+  function flash(btn, text) {
+    if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+    btn.textContent = text;
+    clearTimeout(btn._t);
+    btn._t = setTimeout(function () { btn.textContent = btn.dataset.label; }, 1800);
+  }
+  function selectEl(el) {
+    try {
+      if (typeof el.select === "function") { el.focus(); el.select(); return; }
+      var r = document.createRange(); r.selectNodeContents(el);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    } catch (e) {}
+  }
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target.closest("[data-copy]");
+    if (!btn) return;
+    var el = document.querySelector(btn.getAttribute("data-copy"));
+    if (!el) return;
+    var text = (el.tagName === "INPUT" || el.tagName === "TEXTAREA") ? el.value : el.textContent;
+    if (!text) { flash(btn, "Chưa có gì để copy"); return; }
+    var p;
+    try { p = navigator.clipboard.writeText(text); } catch (e) { p = Promise.reject(e); }
+    p.then(function () { flash(btn, "Đã copy ✓"); }, function () { selectEl(el); flash(btn, "Đã bôi đen, nhấn Ctrl+C"); });
+  });
+
+  /* Tạo khoá và mật khẩu ngay trên máy */
+  function b64url(bytes) {
+    var s = "";
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_");
+  }
+  function randomPassword(n) {
+    var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    var limit = 256 - (256 % alphabet.length);
+    var out = "", buf = new Uint8Array(1);
+    while (out.length < n) {
+      crypto.getRandomValues(buf);
+      if (buf[0] < limit) out += alphabet[buf[0] % alphabet.length];
+    }
+    return out;
+  }
+  document.getElementById("gen-key").addEventListener("click", function () {
+    document.getElementById("enc-key").value = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  });
+  document.getElementById("gen-pass").addEventListener("click", function () {
+    document.getElementById("admin-pass").value = randomPassword(24);
+  });
+
+  /* Ghép và kiểm tra DATABASE_URL (không lưu) */
+  var dbUri = document.getElementById("db-uri"), dbPw = document.getElementById("db-pw"), dbOut = document.getElementById("db-out");
+  function mark(name, state) {
+    var li = document.querySelector('#db-checks [data-check="' + name + '"]');
+    li.classList.remove("ok", "bad");
+    if (state === true) li.classList.add("ok");
+    if (state === false) li.classList.add("bad");
+  }
+  function checkDb() {
+    var uri = dbUri.value.trim(), pw = dbPw.value;
+    if (!uri) { dbOut.value = ""; ["pooler", "port", "pw"].forEach(function (n) { mark(n, null); }); return; }
+    var encoded = encodeURIComponent(pw);
+    var url = pw ? uri.replace(/\[YOUR-PASSWORD\]/gi, function () { return encoded; }) : uri;
+    dbOut.value = url;
+    mark("pooler", /pooler\.supabase\.com/i.test(url));
+    mark("port", /:5432\/postgres\s*$/.test(url));
+    mark("pw", !/[\[\]]/.test(url));
+  }
+  document.getElementById("gen-db-pw").addEventListener("click", function () {
+    var pw = randomPassword(20);
+    document.getElementById("db-pw-gen").value = pw;
+    dbPw.value = pw;
+    checkDb();
+  });
+  dbUri.addEventListener("input", checkDb);
+  dbPw.addEventListener("input", checkDb);
+
+  /* Nút tự trỏ đúng repo và địa chỉ bot của bạn */
+  function setLink(a, href) {
+    if (href) {
+      a.href = href; a.target = "_blank"; a.rel = "noopener";
+      a.removeAttribute("aria-disabled"); a.removeAttribute("tabindex");
+    } else {
+      a.removeAttribute("href"); a.setAttribute("aria-disabled", "true"); a.setAttribute("tabindex", "-1");
+    }
+  }
+  var ghInput = document.getElementById("gh-user");
+  function applyGh() {
+    var u = ghInput.value.trim().replace(/^@/, "").replace(/^https?:\/\/github\.com\//i, "").split("/")[0];
+    var ok = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(u);
+    document.querySelectorAll("[data-gh-path]").forEach(function (a) {
+      setLink(a, ok ? "https://github.com/" + u + "/lananh" + a.getAttribute("data-gh-path") : "");
+    });
+    document.getElementById("gh-hint").textContent = ok
+      ? "Các nút đang mở repo github.com/" + u + "/lananh."
+      : (u ? "Username chỉ gồm chữ, số và dấu gạch ngang." : "Hai nút trên sáng lên khi bạn điền username.");
+    store.set("lananh-guide-gh", ok ? u : "");
+  }
+  ghInput.value = store.get("lananh-guide-gh") || "";
+  ghInput.addEventListener("input", applyGh);
+  applyGh();
+
+  var renderInput = document.getElementById("render-url");
+  function normRender(v) {
+    v = v.trim();
+    if (!v) return "";
+    if (!/^https?:\/\//i.test(v)) v = "https://" + v;
+    try {
+      var u = new URL(v);
+      if (u.hostname.indexOf(".") === -1) u.hostname = u.hostname + ".onrender.com";
+      return u.origin;
+    } catch (e) { return ""; }
+  }
+  function applyRender() {
+    var base = normRender(renderInput.value);
+    document.querySelectorAll("[data-render-path]").forEach(function (a) {
+      setLink(a, base ? base + a.getAttribute("data-render-path") : "");
+    });
+    document.getElementById("up-1").value = base ? base + "/" : "";
+    document.getElementById("up-2").value = base ? base + "/healthz" : "";
+    document.getElementById("render-hint").textContent = base
+      ? "Các nút đang mở " + base + "."
+      : "Các nút trên sáng lên khi bạn điền địa chỉ bot ở bước 8.";
+    store.set("lananh-guide-render", base);
+  }
+  renderInput.value = store.get("lananh-guide-render") || "";
+  renderInput.addEventListener("input", applyRender);
+  applyRender();
+})();
+</script>
+
+</html>
