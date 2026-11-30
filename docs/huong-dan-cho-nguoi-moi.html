@@ -376,7 +376,7 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
       <li><div class="nm">Google AI Studio<small>API key Gemini, bộ não chính</small></div><span class="chip req">Bắt buộc</span><a class="btn sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Lấy key <span class="ext">↗</span></a></li>
       <li><div class="nm">Render<small>Máy chủ chạy bot</small></div><span class="chip req">Bắt buộc</span><a class="btn sm" href="https://dashboard.render.com/register" target="_blank" rel="noopener">Đăng ký <span class="ext">↗</span></a></li>
       <li><div class="nm">UptimeRobot<small>Giữ bot luôn thức</small></div><span class="chip rec">Rất nên có</span><a class="btn sm" href="https://dashboard.uptimerobot.com/sign-up" target="_blank" rel="noopener">Đăng ký <span class="ext">↗</span></a></li>
-      <li><div class="nm">Groq<small>AI dự phòng, nghe tin nhắn thoại</small></div><span class="chip rec">Nên có</span><a class="btn sm" href="https://console.groq.com/keys" target="_blank" rel="noopener">Lấy key <span class="ext">↗</span></a></li>
+      <li><div class="nm">Groq<small>AI dự phòng, chép lời tin thoại nhanh</small></div><span class="chip rec">Nên có</span><a class="btn sm" href="https://console.groq.com/keys" target="_blank" rel="noopener">Lấy key <span class="ext">↗</span></a></li>
       <li><div class="nm">OpenRouter<small>AI dự phòng thêm</small></div><span class="chip rec">Nên có</span><a class="btn sm" href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">Lấy key <span class="ext">↗</span></a></li>
       <li><div class="nm">Tavily<small>Tra cứu web</small></div><span class="chip rec">Nên có</span><a class="btn sm" href="https://app.tavily.com" target="_blank" rel="noopener">Lấy key <span class="ext">↗</span></a></li>
     </ul>
@@ -531,9 +531,14 @@ TAVILY_API_KEY=</pre>
           <ol class="todo">
             <li>Đăng ký bằng <b>Continue with GitHub</b> (dùng luôn tài khoản vừa tạo). Được hỏi tạo Organization thì đặt tên tuỳ ý, chọn gói <b>Free</b>.</li>
             <li>Bấm <b>New project</b>. <b>Project name:</b> <code>lananh</code>.</li>
-            <li><b>Database Password:</b> bấm <b>Generate a password</b>, hoặc tự đặt mật khẩu <b>chỉ gồm chữ và số</b> (các ký tự <code>@ # % / ? : &amp;</code> làm hỏng chuỗi kết nối). <b>Chép mật khẩu vào sổ ngay</b>, vì Supabase không hiện lại.</li>
+            <li><b>Database Password:</b> dùng mật khẩu <b>chỉ gồm chữ và số</b>. Bấm <b>Tạo mật khẩu database</b> ở ô bên dưới rồi dán vào, đừng dùng nút Generate a password của Supabase (mật khẩu đó có thể chứa ký tự đặc biệt như <code>@ # % / ? &amp;</code>, làm hỏng chuỗi kết nối). <b>Chép mật khẩu vào sổ ngay</b>, vì Supabase không hiện lại.</li>
             <li><b>Region:</b> chọn <b>Southeast Asia (Singapore)</b>, gần máy chủ Render nhất. Bấm <b>Create new project</b> và chờ 1-2 phút.</li>
           </ol>
+          <div class="tool">
+            <span class="label">Mật khẩu database · chỉ gồm chữ và số</span>
+            <div class="row"><input type="text" id="db-pw-gen" class="mono" readonly placeholder="Bấm “Tạo mật khẩu database”"><button class="btn primary sm" type="button" id="gen-db-pw">Tạo mật khẩu database</button><button class="btn sm" type="button" data-copy="#db-pw-gen">Copy</button></div>
+            <p class="small muted">Mật khẩu này cũng được điền sẵn vào ô ghép chuỗi ở bước 4b.</p>
+          </div>
           <h3 class="sub">4b. Lấy chuỗi kết nối</h3>
           <ol class="todo">
             <li>Trong dự án, bấm nút <b>Connect</b> trên thanh trên cùng. Không thấy thì vào <b>Project Settings → Database</b>.</li>
@@ -553,13 +558,12 @@ TAVILY_API_KEY=</pre>
               <li data-check="pooler">Là chuỗi Session pooler (có <code>pooler.supabase.com</code>)</li>
               <li data-check="port">Kết thúc bằng <code>:5432/postgres</code></li>
               <li data-check="pw">Đã thay <code>[YOUR-PASSWORD]</code> bằng mật khẩu, không còn dấu <code>[ ]</code></li>
-              <li data-check="chars">Mật khẩu chỉ gồm chữ và số</li>
             </ul>
             <div class="field">
               <label for="db-out">DATABASE_URL hoàn chỉnh</label>
               <div class="row"><input type="text" id="db-out" class="mono" readonly placeholder="Điền hai ô trên, kết quả hiện ở đây"><button class="btn sm" type="button" data-copy="#db-out">Copy</button></div>
             </div>
-            <p class="small muted">Trang ghép chuỗi ngay trên máy bạn, không lưu lại và không gửi đi đâu.</p>
+            <p class="small muted">Mật khẩu có ký tự đặc biệt thì trang tự mã hoá (ví dụ <code>#</code> thành <code>%23</code>) để chuỗi vẫn dùng được. Trang ghép chuỗi ngay trên máy bạn, không lưu lại và không gửi đi đâu.</p>
           </div>
           <div class="result">
             <span class="label">Bạn nhận được</span>
@@ -600,7 +604,7 @@ TAVILY_API_KEY=</pre>
           <div class="trio">
             <div class="mini">
               <h3>Groq</h3>
-              <p>AI dự phòng, và là phần giúp bot <b>nghe tin nhắn thoại</b>. Bấm <b>Create API Key</b>, đặt tên <code>lananh</code>. Key chỉ hiện một lần, copy ngay.</p>
+              <p>AI dự phòng, chép lời tin nhắn thoại nhanh. Không có Groq bot vẫn nghe tin thoại bằng Gemini, nhưng tốn thêm lượt. Bấm <b>Create API Key</b>, đặt tên <code>lananh</code>. Key chỉ hiện một lần, copy ngay.</p>
               <code>gsk_…</code>
               <span class="small muted">Sổ: <b>GROQ_API_KEY</b></span>
               <a class="btn primary sm" href="https://console.groq.com/keys" target="_blank" rel="noopener">Lấy key Groq <span class="ext">↗</span></a>
@@ -925,14 +929,20 @@ TAVILY_API_KEY=</pre>
   }
   function checkDb() {
     var uri = dbUri.value.trim(), pw = dbPw.value;
-    if (!uri) { dbOut.value = ""; ["pooler", "port", "pw", "chars"].forEach(function (n) { mark(n, null); }); return; }
-    var url = pw ? uri.replace(/\[YOUR-PASSWORD\]/gi, pw) : uri;
+    if (!uri) { dbOut.value = ""; ["pooler", "port", "pw"].forEach(function (n) { mark(n, null); }); return; }
+    var encoded = encodeURIComponent(pw);
+    var url = pw ? uri.replace(/\[YOUR-PASSWORD\]/gi, function () { return encoded; }) : uri;
     dbOut.value = url;
     mark("pooler", /pooler\.supabase\.com/i.test(url));
     mark("port", /:5432\/postgres\s*$/.test(url));
     mark("pw", !/[\[\]]/.test(url));
-    mark("chars", pw ? /^[A-Za-z0-9]+$/.test(pw) : null);
   }
+  document.getElementById("gen-db-pw").addEventListener("click", function () {
+    var pw = randomPassword(20);
+    document.getElementById("db-pw-gen").value = pw;
+    dbPw.value = pw;
+    checkDb();
+  });
   dbUri.addEventListener("input", checkDb);
   dbPw.addEventListener("input", checkDb);
 

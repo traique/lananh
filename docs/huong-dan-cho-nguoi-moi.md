@@ -45,7 +45,7 @@ Bot được ghép từ vài dịch vụ miễn phí, mỗi dịch vụ lo một
 | 5 | Google AI Studio | ✅ Bắt buộc | API key Gemini (bộ não chính) |
 | 6 | Render | ✅ Bắt buộc | Máy chủ chạy bot + địa chỉ web của bot |
 | 7 | UptimeRobot | ⭐ Rất nên có | Giữ bot luôn thức, trả lời nhanh |
-| 8 | Groq | ⭐ Nên có | AI dự phòng + **nghe tin nhắn thoại** |
+| 8 | Groq | ⭐ Nên có | AI dự phòng + chép lời tin nhắn thoại nhanh |
 | 9 | OpenRouter | Nên có | AI dự phòng thêm |
 | 10 | Tavily | Nên có | Tra cứu web (tin tức, thông tin mới) |
 
@@ -187,9 +187,11 @@ bật.
 2. Nếu được hỏi tạo **Organization**: đặt tên tuỳ ý, chọn gói **Free**.
 3. Bấm **New project** và điền:
    - **Project name:** `lananh`
-   - **Database Password:** bấm **Generate a password**, hoặc tự đặt mật khẩu **chỉ gồm
-     chữ và số** (không dùng `@ # % / ? : &`, vì các ký tự này làm hỏng chuỗi kết nối).
-     **Chép mật khẩu vào sổ ngay**: lát nữa cần dùng và Supabase không hiện lại.
+   - **Database Password:** tự đặt mật khẩu **chỉ gồm chữ và số**, dài từ 16 ký tự. Đừng
+     dùng nút **Generate a password**: mật khẩu tạo ra có thể chứa ký tự đặc biệt (như
+     `@ # % / ? &`), làm hỏng chuỗi kết nối. Bản trang web của hướng dẫn có nút tạo sẵn
+     mật khẩu chữ và số. **Chép mật khẩu vào sổ ngay**: lát nữa cần dùng và Supabase
+     không hiện lại.
    - **Region:** chọn **Southeast Asia (Singapore)** (gần máy chủ Render nhất).
 4. Bấm **Create new project**, chờ 1-2 phút.
 
@@ -239,9 +241,10 @@ dự phòng (bước 6) khi hết lượt.
 Ba dịch vụ dưới đây đều miễn phí, mỗi cái 2-3 phút. Có đủ thì khi một AI hết lượt hoặc
 lỗi, bot vẫn trả lời được.
 
-### 6.1. Groq: AI dự phòng và nghe tin thoại
+### 6.1. Groq: AI dự phòng và chép lời tin thoại
 
-Không có Groq thì bot **không nghe được tin nhắn thoại**.
+Groq chép lời tin nhắn thoại nhanh. Không có Groq bot vẫn nghe được tin thoại bằng Gemini,
+nhưng tốn thêm lượt Gemini.
 
 1. Vào <https://console.groq.com>, đăng nhập bằng Google.
 2. Vào mục **API Keys**, bấm **Create API Key**, đặt tên `lananh`.
