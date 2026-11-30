@@ -110,6 +110,10 @@ giây cho việc dở và báo tiến độ outbox gửi dở để không gửi
 
 ## Bắt đầu nhanh
 
+Chưa có tài khoản nào, chưa biết lập trình: làm theo
+[docs/huong-dan-cho-nguoi-moi.md](docs/huong-dan-cho-nguoi-moi.md) (từng bước tạo tài khoản
+Telegram, GitHub, Supabase, Google AI Studio, Render, UptimeRobot, tất cả miễn phí).
+
 1. Chép `.env.example` thành `.env`, điền các biến bắt buộc (xem
    [docs/cau-hinh-deploy.md](docs/cau-hinh-deploy.md#cấu-hình-bắt-buộc)).
 2. Chạy local hoặc deploy Render theo [docs/cau-hinh-deploy.md](docs/cau-hinh-deploy.md).
