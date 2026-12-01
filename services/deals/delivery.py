@@ -180,6 +180,21 @@ async def new_deals(since: dt.datetime | None, now: dt.datetime) -> list[dict]:
     return await db.deals_list_recent(first_seen_after=start, limit=_FETCH_LIMIT)
 
 
+def pick_mixed(
+    rows: list[dict], now: dt.datetime, limit: int, *, promo_share: float = 0.4
+) -> list[dict]:
+    """Chọn deal cho 1 tin: sản phẩm đang giảm (ưu tiên, mỗi nguồn tối đa 4) + chương trình
+    (khoảng ``promo_share`` của ``limit``, mỗi nguồn tối đa 2); thiếu bên nào thì bù bên kia."""
+    products = [r for r in rows if rank.is_product(r)]
+    promos = [r for r in rows if not rank.is_product(r)]
+    promo_limit = max(1, round(limit * promo_share)) if promos else 0
+    chosen_promos = rank.pick_top(promos, now, promo_limit, per_source=2)
+    chosen_products = rank.pick_top(products, now, limit - len(chosen_promos), per_source=4)
+    if len(chosen_products) + len(chosen_promos) < limit and promos:
+        chosen_promos = rank.pick_top(promos, now, limit - len(chosen_products), per_source=2)
+    return chosen_products + chosen_promos
+
+
 async def build_notice(
     channel: str,
     user_id: int,
@@ -193,7 +208,7 @@ async def build_notice(
     trong bản tin sáng (tiêu đề ngắn, ít deal hơn, không chân tin)."""
     since = await _last_sent(channel, user_id)
     rows = await new_deals(since, now)
-    chosen = rank.pick_top(rows, now, BRIEF_ITEMS if compact else config.DEALS_MAX_ITEMS)
+    chosen = pick_mixed(rows, now, BRIEF_ITEMS if compact else config.DEALS_MAX_ITEMS)
     if not chosen:
         return None
     if compact:

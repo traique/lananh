@@ -156,3 +156,44 @@ URL Source: https://aeonmall-vietnam.com/
 Markdown Content:
 ## Performing security verification
 """
+
+# Flash sale MWG qua Jina (thegioididong.com/flashsale, dienmayxanh.com/flashsale): mỗi sản
+# phẩm 1 dòng "[Tên](url "Tên")[thông số](url)[giá](url)[~~giá cũ~~-x%](url)"; món không
+# ghi giá cũ (không giảm) và dòng không có giá bị bỏ.
+TGDD_FLASH_MD = """Title: Flash sale
+
+URL Source: https://www.thegioididong.com/flashsale
+
+Markdown Content:
+[![Image 111: OPPO A6x 4GB/128GB](https://img.tgdd.vn/a.jpg)](https://www.thegioididong.com/dtdd/oppo-a6x-4gb-128gb?code=0131491005005)
+
+Trả chậm 0% trả trước 0đ
+
+[OPPO A6x 4GB/128GB](https://www.thegioididong.com/dtdd/oppo-a6x-4gb-128gb?code=0131491005005 "OPPO A6x 4GB/128GB")[HD+ 6.75"](https://www.thegioididong.com/dtdd/oppo-a6x-4gb-128gb?code=0131491005005)[7.490.000đ](https://www.thegioididong.com/dtdd/oppo-a6x-4gb-128gb?code=0131491005005)[~~7.990.000đ~~-6%](https://www.thegioididong.com/dtdd/oppo-a6x-4gb-128gb?code=0131491005005)
+
+[4.9•Đã bán 195,9k](https://www.thegioididong.com/dtdd/oppo-a6x-4gb-128gb?code=0131491005005)
+[Samsung Galaxy A27 5G 8GB/128GB](https://www.thegioididong.com/dtdd/samsung-galaxy-a27-5g?code=0131491005300 "Samsung Galaxy A27 5G 8GB/128GB")[Full HD+ 6.7"](https://www.thegioididong.com/dtdd/samsung-galaxy-a27-5g?code=0131491005300)[5.990.000đ](https://www.thegioididong.com/dtdd/samsung-galaxy-a27-5g?code=0131491005300)[~~8.490.000đ~~-29%](https://www.thegioididong.com/dtdd/samsung-galaxy-a27-5g?code=0131491005300)
+[AirPods 5](https://www.thegioididong.com/tai-nghe/airpods-5?code=0166400000038 "AirPods 5")[3.590.000đ](https://www.thegioididong.com/tai-nghe/airpods-5?code=0166400000038)
+[Voucher](https://www.thegioididong.com/dang-nhap?callback=/ca-nhan/vi-voucher)
+"""
+
+DMX_FLASH_MD = """Title: Flash sale
+
+URL Source: https://www.dienmayxanh.com/flashsale
+
+Markdown Content:
+[Samsung Inverter 382 lít RT38CG6584B1SV](https://www.dienmayxanh.com/tu-lanh/samsung-inverter-382-lit-rt38cg6584b1sv?code=3051097002133 "Samsung Inverter 382 lít RT38CG6584B1SV")[9.290.000đ](https://www.dienmayxanh.com/tu-lanh/samsung-inverter-382-lit-rt38cg6584b1sv?code=3051097002133)[~~14.690.000đ~~-36%](https://www.dienmayxanh.com/tu-lanh/samsung-inverter-382-lit-rt38cg6584b1sv?code=3051097002133)
+[Nồi cơm điện tử Sunhouse 1.8 lít SHD8911](https://www.dienmayxanh.com/noi-com-dien/noi-com-dien-tu-sunhouse-18-lit-shd8911?code=4844158000211 "Nồi cơm điện tử Sunhouse 1.8 lít SHD8911")[790.000đ](https://www.dienmayxanh.com/noi-com-dien/noi-com-dien-tu-sunhouse-18-lit-shd8911?code=4844158000211)[~~2.170.000đ~~-63%](https://www.dienmayxanh.com/noi-com-dien/noi-com-dien-tu-sunhouse-18-lit-shd8911?code=4844158000211)
+"""
+
+# Điện Máy Chợ Lớn: /khuyen-mai chuyển tới trang chiến dịch; mỗi sản phẩm là 1 link gồm
+# "### Tên giá₫ -x% giá cũ ₫ Quà ... Đã bán ...", ảnh lồng trong link.
+CHOLON_SALE_MD = """Title: Thánh giá rẻ giảm đến 50%
+
+URL Source: https://dienmaycholon.com/khuyen-mai
+
+Markdown Content:
+*   [Trả Chậm 0% | Trả trước 0Đ ![Image 32: Máy Lọc Nước RO Hydrogen Kangaroo KGHP66](https://tb.dienmaycholon.vn/a.png) ![Image 33: Quạt](https://tb.dienmaycholon.vn/b.png) ### Kangaroo Máy Lọc Nước RO Hydrogen KGHP66 3.599.000₫ -36% 5.590.000 ₫ Quà 12,000,000đ 4.9 • Đã bán 7.8K](https://dienmaycholon.com/may-loc-nuoc/may-loc-nuoc-ro-hydrogen-kangaroo-kghp66 "Máy Lọc Nước RO Hydrogen Kangaroo KGHP66")[So sánh](javascript:;)
+*   [Trả Chậm 0% | Trả trước 0Đ ![Image 39: Bếp Candy](https://tb.dienmaycholon.vn/c.png) ### Candy Bếp Ba Hồng Ngoại Điện Từ CMI732N/1 - Xuất Xứ Bồ Đào Nha 3.990.000₫ -64% 10.990.000 ₫ 4.8 • Đã bán 1.2K](https://dienmaycholon.com/bep-tu-hong-ngoai/bep-ba-hong-ngoai-dien-tu-candy-cmi732n-1)
+*   [Trả Chậm 0% | Trả trước 0Đ ### Máy không giảm 1.000.000₫](https://dienmaycholon.com/khac/may-khong-giam)
+"""

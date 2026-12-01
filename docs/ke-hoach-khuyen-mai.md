@@ -19,6 +19,9 @@ liệu sử dụng ở `docs/tro-ly.md` mục "Khuyến mãi".
 | Lotte Mart | HTML `/khuyen-mai-gian-hang/` + RSS ưu đãi | RSS giữ bài cả năm -> bỏ bài quá 60 ngày |
 | Gigamall | HTML `/vn/khuyen-mai-su-kien/khuyen-mai/` | |
 | Vạn Hạnh Mall | Jina Reader `/uu-dai-vhm/` | chặn IP máy chủ (403); trang liệt kê cả chương trình cũ -> bỏ bài ghi năm cũ |
+| TGDĐ / ĐMX flash sale | Jina Reader `/flashsale` | từng sản phẩm kèm giá sau giảm, giá cũ, % giảm (1.7.1) |
+| Chợ Lớn chiến dịch | Jina Reader `/khuyen-mai` (chuyển tới chiến dịch) | sản phẩm kèm giá; HTML trực tiếp không có giá (JS) |
+| Hoàng Hà deal-hot, CellphoneS flash-sale | - | sản phẩm render JS, Jina không thấy giá |
 | AEON Mall | - | Cloudflare chặn cả Jina |
 | Crescent Mall | - | bài chỉ có ảnh, không tiêu đề |
 | GO!/Big C | - | catalogue ảnh 1,3 MB |

@@ -12,7 +12,7 @@ from typing import Any
 # Cột trả về cho services/deals (dict).
 _COLUMNS = (
     "id, source, group_key, url_key, url, title, summary, discount_pct, score, "
-    "published_at, first_seen, last_seen"
+    "published_at, first_seen, last_seen, kind, price, old_price"
 )
 
 
@@ -31,8 +31,9 @@ async def upsert(pool: Any, rows: Iterable[dict], now: dt.datetime | None = None
                 is_new = await conn.fetchval(
                     """
                     INSERT INTO deals (source, group_key, url_key, url, title, summary,
-                                       discount_pct, score, published_at, first_seen, last_seen)
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+                                       discount_pct, score, published_at, first_seen, last_seen,
+                                       kind, price, old_price)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12, $13)
                     ON CONFLICT (url_key) DO UPDATE SET
                         title = EXCLUDED.title,
                         summary = CASE WHEN EXCLUDED.summary <> '' THEN EXCLUDED.summary
@@ -40,7 +41,10 @@ async def upsert(pool: Any, rows: Iterable[dict], now: dt.datetime | None = None
                         discount_pct = COALESCE(EXCLUDED.discount_pct, deals.discount_pct),
                         score = EXCLUDED.score,
                         published_at = COALESCE(EXCLUDED.published_at, deals.published_at),
-                        last_seen = EXCLUDED.last_seen
+                        last_seen = EXCLUDED.last_seen,
+                        kind = EXCLUDED.kind,
+                        price = COALESCE(EXCLUDED.price, deals.price),
+                        old_price = COALESCE(EXCLUDED.old_price, deals.old_price)
                     RETURNING (xmax = 0) AS inserted
                     """,
                     row["source"],
@@ -53,6 +57,9 @@ async def upsert(pool: Any, rows: Iterable[dict], now: dt.datetime | None = None
                     int(row.get("score") or 0),
                     row.get("published_at"),
                     stamp,
+                    row.get("kind") or "promo",
+                    row.get("price"),
+                    row.get("old_price"),
                 )
                 if is_new:
                     inserted.append(row["url_key"])

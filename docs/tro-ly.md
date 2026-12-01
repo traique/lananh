@@ -455,6 +455,13 @@ lời "chay" khi `/tavily off` (hoặc tắt trong `/admin`), khi chưa có
   trực tiếp, Jina Reader cho trang chặn IP máy chủ/render JS, RSS WordPress); tắt bớt
   bằng `DEALS_SOURCES=dmx,tgdd,...`. Đã thử và bỏ: AEON Mall (Cloudflare), Crescent Mall
   (bài chỉ có ảnh), GO!/Big C (catalogue ảnh), FPT Shop (403).
+- Deal ở mức SẢN PHẨM (migration 035, `kind = product`): trang flash sale Thế Giới Di Động,
+  Điện máy Xanh và trang chiến dịch đang chạy của Điện Máy Chợ Lớn (đọc qua Jina, bóc từng
+  món: tên, giá sau giảm, giá cũ, % giảm - món không ghi giá cũ thì không tính). Điểm = 2 × %
+  giảm + tiền giảm (tối đa 20). Tin và trang web xếp "📱 Sản phẩm đang giảm sâu" trước,
+  "🎯 Chương trình đang chạy" và TTTM sau (`delivery.pick_mixed`: ~60% sản phẩm, mỗi nguồn
+  tối đa 4; chương trình mỗi nguồn tối đa 2). Nguồn sản phẩm lỗi thì bỏ lượt (Tavily không
+  có giá từng món). Hoàng Hà deal-hot và CellphoneS flash-sale render JS, chưa đọc được.
 - Mỗi bài qua bộ lọc tiêu đề (phải có dấu hiệu giảm/ưu đãi/voucher/sale/tặng... trừ trang
   thuần khuyến mãi; bỏ khai trương, tuyển dụng, vay tiền, cảnh báo lừa đảo, bài ghi năm
   cũ, bài RSS đăng quá 60 ngày), đọc % giảm, chấm điểm "hot" tất định (% giảm, flash

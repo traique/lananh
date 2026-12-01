@@ -29,8 +29,8 @@ from core.envutil import env_int
 from services import http_client
 from services.deals import parsers, rank
 from services.deals import sources as src
-from services.deals.parsers import Candidate
-from services.deals.sources import KIND_JINA, KIND_RSS, Source
+from services.deals.parsers import Candidate, Product
+from services.deals.sources import ITEMS_PRODUCT, KIND_JINA, KIND_RSS, Source
 
 logger = logging.getLogger(__name__)
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -115,6 +115,23 @@ async def fetch_bytes(
 
 async def fetch_jina(url: str) -> bytes:
     return await fetch_bytes(f"{JINA_BASE}{url}", _JINA_HEADERS)
+
+
+async def _read_products(source: Source) -> tuple[list[Product], str]:
+    """Nguồn sản phẩm (flash sale): markdown Jina trước, trực tiếp sau (HTML cũng đi qua
+    bộ đọc markdown - chỉ ra sản phẩm khi trang render sẵn giá)."""
+    errors: list[str] = []
+    for how in ("jina", "html"):
+        try:
+            body = await (fetch_jina(source.url) if how == "jina" else fetch_bytes(source.url))
+            products = parsers.extract_products(source, body)
+            if not products:
+                raise SourceError("không thấy sản phẩm có giá cũ/% giảm (trang đổi cấu trúc?)")
+            return products, how
+        except (SourceError, httpx.HTTPError, ValueError, TimeoutError) as exc:
+            errors.append(f"{how}: {type(exc).__name__}: {exc}"[:160])
+            logger.info("deals: nguồn %s đọc kiểu %s lỗi: %s", source.key, how, exc)
+    raise SourceError("; ".join(errors) or "không đọc được")
 
 
 async def _read_source(source: Source) -> tuple[list[Candidate], str]:
@@ -267,13 +284,39 @@ def _rows(source: Source, items: list[Candidate], now: dt.datetime) -> list[dict
                 "discount_pct": rank.discount_pct(item.title),
                 "score": rank.base_score(item, source),
                 "published_at": item.published,
+                "kind": "promo",
             }
         )
     return rows
 
 
+def _product_rows(source: Source, products: list[Product]) -> list[dict]:
+    from core import urls
+
+    return [
+        {
+            "source": source.key,
+            "group_key": source.group,
+            "url_key": urls.url_key(p.url),
+            "url": p.url,
+            "title": p.name,
+            "summary": "",
+            "discount_pct": p.pct,
+            "score": rank.product_score(p.pct, p.old_price - p.price),
+            "published_at": None,
+            "kind": "product",
+            "price": p.price,
+            "old_price": p.old_price,
+        }
+        for p in products
+    ]
+
+
 async def collect_source(source: Source, now: dt.datetime) -> tuple[list[dict], str]:
     """(dòng để upsert, cách đọc) - raise SourceError khi không đọc được."""
+    if source.items == ITEMS_PRODUCT:
+        products, how = await asyncio.wait_for(_read_products(source), _SOURCE_TIMEOUT_SEC)
+        return _product_rows(source, products), how
     items, how = await asyncio.wait_for(_read_source(source), _SOURCE_TIMEOUT_SEC)
     return _rows(source, items, now), how
 
@@ -293,6 +336,8 @@ async def run(now: dt.datetime | None = None) -> CollectResult:
                 raise
             except Exception as exc:
                 result.failed[source.key] = f"{type(exc).__name__}: {exc}"[:200]
+                if source.items == ITEMS_PRODUCT:
+                    continue  # Tavily không có giá từng món: nguồn sản phẩm lỗi thì bỏ lượt
                 try:
                     fallback = await asyncio.wait_for(_tavily_fallback(source, now), 25)
                 except asyncio.CancelledError:
