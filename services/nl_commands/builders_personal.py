@@ -130,6 +130,29 @@ _cmd(
     roles=reg.STAFF_ROLES,
     patterns=(r"(?:xem )?(?:cac )?tac vu dinh ky(?: cua (?:anh|chi|minh|toi))?",),
 )
+
+
+def _build_khuyenmai(args: dict[str, Any]) -> str:
+    query = _clean(args.get("query"), 60)
+    return f"/khuyenmai {query}" if query else "/khuyenmai"
+
+
+_cmd(
+    "cmd_khuyenmai",
+    "khuyenmai",
+    "khuyến mãi",
+    "ca_nhan",
+    "Khuyến mãi hot đang có ở các chuỗi điện máy, điện thoại và trung tâm thương mại.",
+    '{"query": từ khoá/sản phẩm/tên cửa hàng hoặc ""}. Vd "điện máy xanh đang giảm gì".',
+    {"query": reg.string("từ khoá hoặc tên cửa hàng")},
+    _build_khuyenmai,
+    patterns=(
+        r"(?:co |xem |cho (?:anh|chi|em|minh|toi) xem )?(?:khuyen mai|uu dai|deal)"
+        r"(?: gi)?(?: hot| moi| hay| ngon)?(?: hom nay| tuan nay)?(?: khong| ko| ha| nhi)?",
+    ),
+)
+
+
 _cmd(
     "cmd_bantin",
     "bantin",

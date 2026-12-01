@@ -1,7 +1,36 @@
 # Kế hoạch: bản tin khuyến mãi, voucher điện máy và trung tâm thương mại
 
-Trạng thái: **bản nháp chờ chủ bot duyệt** (01/12/2026, trên bản 1.6.0). Chưa có dòng code
-nào được viết. Mục 7 là các câu hỏi cần anh trả lời trước khi bắt đầu.
+Trạng thái: **đã làm giai đoạn 1 + 2** (01/12/2026, bản 1.7.0, nhánh `ccr-82ab8fb1-y1gnpp`)
+theo quyết định của chủ bot ở mục 7: được tải thử trang, TP.HCM, mở cho thành viên Zalo, thuần
+code + tra web, KHÔNG AI. Kết quả khảo sát nguồn và những gì khác với kế hoạch ở mục 0; tài
+liệu sử dụng ở `docs/tro-ly.md` mục "Khuyến mãi".
+
+## 0. Kết quả thực hiện
+
+| Nguồn | Cách đọc | Ghi chú khảo sát 01/12/2026 |
+|---|---|---|
+| Điện máy Xanh | Jina Reader (`/khuyen-mai`) | trang chặn IP máy chủ (reset TLS), Jina đọc được |
+| Thế Giới Di Động | Jina Reader (`/tin-tuc/tin-khuyen-mai/31`) | `/khuyen-mai` render JS ("Loading promotion"), dùng chuyên mục tin khuyến mãi |
+| Điện Máy Chợ Lớn | HTML `/tin-khuyen-mai` | `/khuyen-mai` chuyển hướng tới chiến dịch đang chạy |
+| Nguyễn Kim | HTML `/blog/khuyen-mai-dich-vu-nguyen-kim` | `/khuyen-mai` 404, trang `khuyen-mai-NKPA1468.b` là danh mục cũ |
+| CellphoneS | Jina Reader Sforum `/khuyen-mai-soc` | `/danh-sach-khuyen-mai` là trang sản phẩm; `sforum.cellphones.com.vn` không phân giải |
+| Hoàng Hà Mobile | RSS chuyên mục khuyến mãi | WordPress, lẫn tin sự kiện nên vẫn lọc từ khoá |
+| Vincom | HTML `/uu-dai` | link `/promotion/<slug>`, ảnh alt = tiêu đề |
+| Lotte Mart | HTML `/khuyen-mai-gian-hang/` + RSS ưu đãi | RSS giữ bài cả năm -> bỏ bài quá 60 ngày |
+| Gigamall | HTML `/vn/khuyen-mai-su-kien/khuyen-mai/` | |
+| Vạn Hạnh Mall | Jina Reader `/uu-dai-vhm/` | chặn IP máy chủ (403); trang liệt kê cả chương trình cũ -> bỏ bài ghi năm cũ |
+| AEON Mall | - | Cloudflare chặn cả Jina |
+| Crescent Mall | - | bài chỉ có ảnh, không tiêu đề |
+| GO!/Big C | - | catalogue ảnh 1,3 MB |
+| FPT Shop | - | 403 |
+
+Khác với kế hoạch ban đầu: không có tầng RSS tin tức công nghệ (tầng B) vì nguồn chính thức
+đã đủ; không có AI chọn deal (chủ bot chọn thuần code); Tavily chỉ là dự phòng khi nguồn lỗi.
+Giai đoạn 3 (theo dõi từ khoá, mục trong bản tin sáng) chưa làm.
+
+Việc chủ bot cần làm khi deploy: migration 034 tự chạy; không cần đặt biến mới (đều có mặc
+định); `/khuyenmai` lần đầu sẽ gom ở nền 1-2 phút. Lệnh không có trong danh sách "/" của
+Telegram vì danh sách đã chạm trần 100 lệnh của Telegram.
 
 ## 1. Mục tiêu
 

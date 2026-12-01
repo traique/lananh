@@ -56,6 +56,7 @@ TELEGRAM = {
     "daily_data_commands.xang_cmd": ("xang",),
     "daily_data_commands.xoso_cmd": ("xoso",),
     "daily_data_commands.yenlang_cmd": ("yenlang",),
+    "deal_commands.khuyenmai_cmd": ("khuyenmai",),
     "expense_commands.chitieu_cmd": ("chitieu",),
     "expense_commands.chitieu_xoa_cmd": ("chitieu_xoa",),
     "feedback_commands.danhgia_cmd": ("danhgia",),
@@ -265,6 +266,7 @@ CHAT_ROUTES = {
     "hoc": "memory",
     "hoithan": "memory",
     "huy": "huy",
+    "khuyenmai": "_khuyenmai",
     "kymon": "divination",
     "kymon_chitiet": "divination",
     "lich": "divination",
@@ -368,7 +370,7 @@ def test_bang_handler_telegram_khong_doi(telegram_app):
         ref: tuple(sorted(names)) for ref, names in TELEGRAM.items()
     }
     names = [name for group in registered.values() for name in group]
-    assert len(names) == len(set(names)) == 113
+    assert len(names) == len(set(names)) == 114
 
 
 def test_menu_va_mo_ta_lenh_telegram_khong_doi():
@@ -459,6 +461,7 @@ def leaves(monkeypatch):
     for name in (
         "_prompt",
         "_price",
+        "_khuyenmai",
         "_translate",
         "_generate_image",
         "_agent",

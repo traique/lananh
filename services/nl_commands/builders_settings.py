@@ -150,6 +150,28 @@ _setting(
     _MODE,
     _build_bantin,
 )
+
+
+def _build_khuyenmai(args: dict[str, Any], mode: str) -> str | None:
+    text = fold(_turn_text())
+    hour = _HOUR_RE.search(text)
+    if hour and (mode == "on" or (not mode and _wants_change(_turn_text()))):
+        return f"/khuyenmai {int(hour.group(1))}"
+    return f"/khuyenmai {mode}" if mode else None
+
+
+_setting(
+    "set_khuyenmai",
+    "khuyenmai",
+    "bản tin khuyến mãi",
+    "Bật/tắt/đổi giờ bản tin khuyến mãi hằng ngày.",
+    '{"mode": on|off|giờ}. Chỉ khi nói RÕ.',
+    _MODE,
+    _build_khuyenmai,
+    patterns=(
+        r"(?:bat|tat|mo|ngung) (?:nhan )?(?:ban tin |tin )?khuyen mai(?: hang ngay| moi ngay)?",
+    ),
+)
 _setting(
     "set_hoithan",
     "hoithan",

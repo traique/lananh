@@ -303,6 +303,13 @@ ENTRIES: tuple[Entry, ...] = (
        "cmd:cmd_bantin + set:set_bantin", ("ban tin sang", "ban tin"),
        tg="daily_data_commands.bantin_cmd", chat="daily",
        menu="Bản tin sáng cá nhân (on|off|giờ|xem)"),
+    _e("khuyenmai", LOOKUP, A, B, "doi_song", "/khuyenmai [từ khoá|nguồn|on|off|giờ|xem]",
+       "Khuyến mãi hot điện máy, điện thoại, trung tâm thương mại; bản tin mỗi sáng",
+       "có khuyến mãi gì hot không", "cmd:cmd_khuyenmai + set:set_khuyenmai",
+       ("khuyen mai", "uu dai", "giam gia", "voucher", "deal", "sale", "dien may xanh",
+        "the gioi di dong", "vincom"),
+       # menu="": danh sách "/" của Telegram đã chạm trần 100 lệnh (setMyCommands).
+       tg="deal_commands.khuyenmai_cmd", chat="khuyenmai"),
     _e("chuy", LOOKUP, A, B, "doi_song", "/chuy", "Có gì cần mình chú ý hôm nay",
        "hôm nay có gì cần anh chú ý", "code:attention", ("can chu y", "can lo", "co gi can"),
        tg="daily_data_commands.chuy_cmd", chat="chuy", menu="Có gì cần anh chú ý hôm nay"),

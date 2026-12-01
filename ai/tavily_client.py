@@ -136,6 +136,7 @@ async def search_results(
     language: Optional[str] = _DEFAULT_LANGUAGE,
     topic: Optional[str] = None,
     time_range: Optional[str] = None,
+    include_domains: Optional[list[str]] = None,
 ) -> TavilySearchResponse:
     """Tra Tavily và giữ structured result để caller đánh giá chất lượng.
 
@@ -147,7 +148,8 @@ async def search_results(
     ngày đăng) thay vì index trang web chung chung. ``time_range`` giới hạn
     kết quả trong khoảng gần đây - 1 trong "day"/"week"/"month"/"year" - dùng
     cho câu hỏi kiểu "tin mới nhất/hôm nay" để tránh Tavily trả bài cũ vẫn
-    còn xếp hạng cao do nhiều backlink/traffic.
+    còn xếp hạng cao do nhiều backlink/traffic. ``include_domains`` giới hạn kết
+    quả trong các tên miền này (kho khuyến mãi tra đúng trang nhà bán lẻ).
     """
     api_key = await _api_key()
     if not api_key:
@@ -168,6 +170,8 @@ async def search_results(
         payload["topic"] = topic
     if time_range:
         payload["time_range"] = time_range
+    if include_domains:
+        payload["include_domains"] = [d for d in include_domains if d][:20]
 
     async def _search() -> dict:
         response = await _get_client().post(

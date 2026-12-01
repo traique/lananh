@@ -28,6 +28,9 @@ STYLE_PENDING_PREFIX = "style_pending:"
 VOICE_REPLY_PREFIX = "voice_reply:"
 # Giọng đọc riêng (/noi giong <tên>): tên giọng Gemini TTS, trống = mặc định của bot.
 VOICE_NAME_PREFIX = "voice_name:"
+# Bản tin khuyến mãi (services/deals): cấu hình JSON và giờ gửi gần nhất (ISO).
+DEALS_PREFIX = "deals:"
+DEALS_SENT_PREFIX = "deals_sent:"
 
 
 def weather_home_key(user_id: int) -> str:
@@ -80,6 +83,16 @@ def voice_name_key(user_id: int) -> str:
     return f"{VOICE_NAME_PREFIX}{user_id}"
 
 
+def deals_key(channel: str, user_id: int) -> str:
+    """Cấu hình bản tin khuyến mãi (JSON) của 1 người trên 1 kênh."""
+    return f"{DEALS_PREFIX}{channel}:{user_id}"
+
+
+def deals_sent_key(channel: str, user_id: int) -> str:
+    """Giờ (ISO) gửi bản tin khuyến mãi gần nhất - chống gửi 2 lần/ngày, mốc "deal mới"."""
+    return f"{DEALS_SENT_PREFIX}{channel}:{user_id}"
+
+
 def memory_user_keys(user_id: int) -> list[str]:
     """Khoá trí nhớ/hỏi thăm của 1 người (dùng chung cho /zaloxoa và /xoadulieu)."""
     return [
@@ -102,4 +115,6 @@ def zalo_user_keys(user_id: int) -> list[str]:
         quiet_key(user_id),
         voice_reply_key(user_id),
         voice_name_key(user_id),
+        deals_key("zalo", user_id),
+        deals_sent_key("zalo", user_id),
     ]

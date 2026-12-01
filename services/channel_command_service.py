@@ -28,7 +28,7 @@ from services import (
     usage_quota,
     usage_stats,
 )
-from services import answer_feedback, daily_commands, expense_service, reminder_commands
+from services import answer_feedback, daily_commands, deals, expense_service, reminder_commands
 from services import (
     attention,
     background_jobs,
@@ -627,6 +627,16 @@ async def _daily_cmd(call: CommandCall) -> Reply | None:
     return _listed(
         await daily_commands.handle(call.command, call.argument, call.user_id, call.channel)
     )
+
+
+async def _khuyenmai(user_id: int, argument: str, channel: str, is_admin: bool) -> Reply:
+    # /khuyenmai: kho khuyến mãi gom bằng code (services/deals), không AI.
+    return [await deals.handle(argument, user_id, channel, is_admin)], None
+
+
+@_handles("khuyenmai")
+async def _khuyenmai_cmd(call: CommandCall) -> Reply:
+    return await _khuyenmai(call.user_id, call.argument, call.channel, call.is_admin)
 
 
 @_handles("reminder")

@@ -45,7 +45,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import NamedTuple
-from urllib.parse import unquote_plus, urlsplit, urlunsplit
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from ai import orchestrator
@@ -183,21 +183,6 @@ _GROUP_MARKERS = (
     ("công nghệ", ("genk.vn", "so-hoa", "cong-nghe", "khoa-hoc", "ictnews", "tinhte.vn")),
 )
 _DEFAULT_GROUP = "thời sự"
-_TRACKING_PARAMS = frozenset(
-    {
-        "fbclid",
-        "gclid",
-        "dclid",
-        "msclkid",
-        "igshid",
-        "mc_cid",
-        "mc_eid",
-        "ttclid",
-        "twclid",
-        "zarsrc",
-        "_ga",
-    }
-)
 # {ngày ISO: [khoá link]} của bản tin 3 ngày gần nhất - tin đã gửi hôm trước không lặp lại.
 _RECENT_KEY = "morning_news:recent_urls"
 _RECENT_DAYS = 3
@@ -218,24 +203,10 @@ def _feed_group(feed_url: str) -> str:
     return _DEFAULT_GROUP
 
 
-def _is_tracking_param(name: str) -> bool:
-    name = unquote_plus(name).lower()
-    return name.startswith("utm_") or name in _TRACKING_PARAMS
-
-
 def _url_key(url: str) -> str:
-    """Khoá so trùng link: cùng 1 bài ở 2 feed (hoặc 2 ngày) có thể khác nhau ở tham
-    số theo dõi (utm_*, fbclid, zarsrc...), "www.", "/" cuối, #fragment, http/https."""
-    normalized = urls.normalize_url(url)
-    if not normalized:
-        return url.strip()
-    parts = urlsplit(normalized)
-    query = "&".join(
-        part
-        for part in parts.query.split("&")
-        if part and not _is_tracking_param(part.partition("=")[0])
-    )
-    return urlunsplit(("https", parts.netloc.removeprefix("www."), parts.path, query, ""))
+    """Khoá so trùng link - chuyển sang core/urls.url_key (dùng chung với kho khuyến
+    mãi), giữ tên cũ cho test và các chỗ gọi trong module."""
+    return urls.url_key(url)
 
 
 def _feed_source(feed_text: str, url: str) -> str:

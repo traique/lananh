@@ -224,6 +224,13 @@ services:
         value: "false"
       - key: MORNING_BRIEF_EXPENSES
         value: "true"
+      # Khuyến mãi điện máy / TTTM (/khuyenmai): bản tin hằng ngày tự bật, gom bằng code.
+      - key: DEALS_ENABLED
+        value: "true"
+      - key: DEALS_DEFAULT_HOUR
+        value: "9"
+      - key: DEALS_MAX_MEMBERS
+        value: "20"
       # Chi tiêu: "cafe 45k" ghi bằng code (false = chỉ khi nói rõ hoặc /chitieu).
       - key: EXPENSE_CHAT_CAPTURE
         value: "true"

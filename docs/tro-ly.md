@@ -446,6 +446,39 @@ lời "chay" khi `/tavily off` (hoặc tắt trong `/admin`), khi chưa có
 - Bật gom thông báo (mặc định) thì bản tin đi qua hàng đợi gom: ngoài giờ yên lặng
   gửi ngay kèm các tin nhẹ đang chờ, trong giờ yên lặng (vd `/bantin 5`) chờ hết giờ.
 
+### Khuyến mãi điện máy, trung tâm thương mại (`/khuyenmai`)
+
+- Gom bằng code từ trang khuyến mãi chính thức, KHÔNG AI (`services/deals/`): Điện máy
+  Xanh, Thế Giới Di Động, Điện Máy Chợ Lớn, Nguyễn Kim, CellphoneS (Sforum), Hoàng Hà
+  Mobile; trung tâm thương mại TP.HCM: Vincom, Lotte Mart (gian hàng + ưu đãi thẻ),
+  Gigamall, Vạn Hạnh Mall. Danh bạ nguồn ở `services/deals/sources.py` (cách đọc: HTML
+  trực tiếp, Jina Reader cho trang chặn IP máy chủ/render JS, RSS WordPress); tắt bớt
+  bằng `DEALS_SOURCES=dmx,tgdd,...`. Đã thử và bỏ: AEON Mall (Cloudflare), Crescent Mall
+  (bài chỉ có ảnh), GO!/Big C (catalogue ảnh), FPT Shop (403).
+- Mỗi bài qua bộ lọc tiêu đề (phải có dấu hiệu giảm/ưu đãi/voucher/sale/tặng... trừ trang
+  thuần khuyến mãi; bỏ khai trương, tuyển dụng, vay tiền, cảnh báo lừa đảo, bài ghi năm
+  cũ, bài RSS đăng quá 60 ngày), đọc % giảm, chấm điểm "hot" tất định (% giảm, flash
+  sale/voucher/0đ/black friday, trừ điểm ưu đãi gắn thẻ ngân hàng) rồi ghi bảng `deals`
+  (migration 034, khoá theo link đã bỏ utm; giữ `first_seen`, dọn sau
+  `RETENTION_DEALS_DAYS` ngày không còn thấy trên trang).
+- Gom lại mỗi `DEALS_REFRESH_HOURS` giờ (6h-23h) trong vòng nền 15 phút; nguồn HTML lỗi
+  thì thử Jina, vẫn lỗi thì Tavily `topic=news` giới hạn đúng tên miền (tối đa
+  `DEALS_TAVILY_MAX_PER_DAY` lượt/ngày); nguồn lỗi liên tục `DEALS_SOURCE_DEAD_DAYS`
+  ngày thì báo chủ bot 1 lần (`/khuyenmai nguon` xem tình trạng).
+- `/khuyenmai`: top deal hot đang có (mỗi nguồn tối đa 3); `/khuyenmai máy lạnh`
+  lọc theo từ khoá; `/khuyenmai dmx|tgdd|cholon|nguyenkim|cellphones|hoangha|vincom|
+  lotte|gigamall|vanhanh` theo nguồn, `/khuyenmai dienmay|tttm` theo nhóm;
+  `/khuyenmai moi` gom lại ngay (chủ bot, admin Zalo). Hỏi tự nhiên "có khuyến mãi gì
+  hot không", "điện máy xanh đang giảm gì" đi đường code của `nl_commands`.
+- Bản tin khuyến mãi hằng ngày: mỗi người tự bật trên kênh của mình `/khuyenmai on`,
+  `/khuyenmai on 8` (giờ 6-22, mặc định `DEALS_DEFAULT_HOUR` = 9), `/khuyenmai off`,
+  `/khuyenmai xem`. Chỉ gửi deal MỚI từ lần gửi trước (lần đầu: 48 giờ gần nhất), không
+  có gì mới thì im lặng; tối đa `DEALS_MAX_ITEMS` deal/tin. Telegram/Zoom chỉ chủ bot;
+  thành viên Zalo tự bật, tối đa `DEALS_MAX_MEMBERS` người (`/zaloxoa` xoá luôn cấu
+  hình). Đi qua `notify_hub` nguồn `deals` (NORMAL, tin tổng hợp: ngoài giờ yên lặng xả
+  ngay, trong giờ yên lặng chờ hết giờ); khung gửi bù 3 giờ. Lệnh không nằm trong danh
+  sách "/" của Telegram (đã chạm trần 100 lệnh) nhưng vẫn gõ được.
+
 ### "Có gì cần anh chú ý?" (`/chuy`)
 
 - `/chuy` hoặc câu rõ ràng "có gì cần anh chú ý", "hôm nay có gì cần lo" (phải có
@@ -721,6 +754,7 @@ danh bạ lệnh `services/command_catalog.py`, chi tiết ở `docs/nang-cap-ja
 | "xem nhắc việc", "tháng này anh tiêu bao nhiêu", "chi tiêu tuần này" | Danh sách nhắc việc, tổng chi theo danh mục (đúng văn bản `/nhac`, `/chitieu`) - không qua router AI |
 | "danh sách mã anh đang theo dõi", "sổ giao dịch FPT", "tháng 10 anh chốt lãi bao nhiêu" | `/theodoi`, `/lichsucp FPT`, `/laicp 10` |
 | "xem thử bản tin sáng" | `/bantin xem` |
+| "có khuyến mãi gì hot không", "điện máy xanh đang giảm gì" | `/khuyenmai`, `/khuyenmai điện máy xanh` |
 | "bật trả lời bằng giọng nói", "bật giờ yên lặng từ 22h đến 7h", "tắt hỏi thăm chủ động" | `/noi on`, `/yenlang 22-7`, `/hoithan off` |
 | "provider đang chạy cái nào", "thống kê lượt gọi 7 ngày", "hôm nay bot có lỗi gì không", "điểm tin sáng nay có gì" (chủ bot/admin) | `/status`, `/thongke 7d`, `/loi` (chủ bot), `/tintuc` |
 | "tóm tắt nhóm Gia đình hôm nay", "nhóm Gia đình đang nói gì" (chủ bot/admin) | `/tongket Gia đình homnay`, `/dangnoi Gia đình` |
@@ -771,6 +805,7 @@ Telegram chỉ còn 18 lệnh hay dùng; mọi lệnh khác vẫn gõ được.
 | `/xoso [mb\|mn\|mt\|tỉnh] [hôm nay\|hôm qua\|dd/mm\|thứ] [số vé]`, `/xoso tinh` | Kết quả xổ số theo miền hoặc từng đài, dò vé bằng code; danh sách đài + lịch quay (`/xoso help`) |
 | `/thoitiet [địa điểm]`, `/thoitiet nha <tỉnh>\|nha\|nha xoa` | Thời tiết; đặt/xem/xoá thành phố riêng của mình |
 | `/bantin [on\|off\|<giờ 4-12>\|tin on\|tin off\|xang on\|xang off\|xem]` | Bản tin sáng cá nhân trên kênh đang dùng (`xang on`: thêm giá xăng) |
+| `/khuyenmai [từ khoá\|nguồn\|dienmay\|tttm\|on\|off\|<giờ 6-22>\|xem\|moi\|nguon]` | Khuyến mãi hot điện máy, điện thoại, trung tâm thương mại TP.HCM gom bằng code (không AI); bản tin deal mới mỗi sáng trên kênh đang dùng |
 | `/nhac`, `/nhac <thời gian> <nội dung>`, `/nhac huy <số\|từ khoá>`, `/nhac hoan <số> <30p\|1 tiếng\|sáng mai>` | Xem, đặt (cả nhắc lặp, âm lịch), huỷ, dời nhắc việc |
 | `/ngaynho`, `/ngaynho <tên> <ngày> [âm] [trước N ngày] [lúc 7h] [theo tháng nhuận]`, `/ngaynho xoa <số\|tên>` | Ngày nhớ: giỗ, sinh nhật, kỷ niệm |
 | `/chitieu [kỳ]`, `/chitieu <mô tả> <số tiền>`, `/chitieu ds`, `/chitieu xoa <số>`, `/chitieu_xoa <số>` | Tổng chi theo danh mục (hôm nay, tuần này, tháng trước, tháng M[/YYYY], năm nay...), ghi, xem, xoá khoản chi |

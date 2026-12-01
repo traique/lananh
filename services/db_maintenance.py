@@ -137,6 +137,15 @@ RETENTION_RULES = (
         "DELETE FROM notify_queue WHERE id IN (SELECT id FROM notify_queue "
         "WHERE status <> 'pending' AND created_at < now() - $1::interval LIMIT $2)",
     ),
+    # Kho khuyến mãi (migrations/034, services/deals): deal không còn thấy trên trang
+    # nguồn quá RETENTION_DEALS_DAYS ngày.
+    RetentionRule(
+        "deals",
+        "RETENTION_DEALS_DAYS",
+        30,
+        "DELETE FROM deals WHERE id IN (SELECT id FROM deals "
+        "WHERE last_seen < now() - $1::interval LIMIT $2)",
+    ),
     # Việc nền đã xong (migrations/027, services/background_jobs.py): prompt + kết quả
     # có trần; việc đang chờ/chạy không bao giờ bị xoá ở đây.
     RetentionRule(
