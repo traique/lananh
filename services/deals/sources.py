@@ -39,6 +39,9 @@ GROUP_ALIASES = {
 KIND_HTML, KIND_JINA, KIND_RSS = "html", "jina", "rss"
 
 
+ITEMS_PROMO, ITEMS_PRODUCT = "promo", "product"
+
+
 @dataclass(frozen=True)
 class Source:
     key: str
@@ -50,14 +53,31 @@ class Source:
     all_promos: bool = False
     aliases: tuple[str, ...] = ()
     note: str = ""
+    # "promo": trang liệt kê chương trình/bài khuyến mãi (tiêu đề + link);
+    # "product": trang flash sale/chiến dịch có từng sản phẩm kèm giá sau giảm, giá cũ, % giảm.
+    items: str = ITEMS_PROMO
 
     @property
     def domain(self) -> str:
         return re.sub(r"^https?://(www\.)?", "", self.url).split("/", 1)[0]
 
 
-def _src(key, label, group, kind, url, pattern, *, all_promos=False, aliases=(), note=""):
-    return Source(key, label, group, kind, url, re.compile(pattern), all_promos, aliases, note)
+def _src(
+    key,
+    label,
+    group,
+    kind,
+    url,
+    pattern,
+    *,
+    all_promos=False,
+    aliases=(),
+    note="",
+    items=ITEMS_PROMO,
+):
+    return Source(
+        key, label, group, kind, url, re.compile(pattern), all_promos, aliases, note, items
+    )
 
 
 # fmt: off
@@ -91,6 +111,23 @@ SOURCES: tuple[Source, ...] = (
          r"^https://(?:www\.)?hoanghamobile\.com/tin-tuc/[a-z0-9-]+",
          aliases=("hoang ha", "hoangha", "hh"),
          note="feed chuyên mục Khuyến mãi (lẫn tin sự kiện nên vẫn lọc từ khoá)"),
+    # ── Sản phẩm đang giảm giá (giá sau giảm, giá cũ, % giảm từng món) ──
+    _src("tgdd_flash", "Thế Giới Di Động", GROUP_DIEN_MAY, KIND_JINA,
+         "https://www.thegioididong.com/flashsale",
+         r"^https://(?:www\.)?thegioididong\.com/[a-z0-9-]+/[a-z0-9-]+(?:\?code=\d+)?$",
+         aliases=("tgdd flash", "flash sale tgdd"), items=ITEMS_PRODUCT,
+         note="flash sale: từng sản phẩm kèm giá; chặn IP máy chủ nên đọc qua Jina"),
+    _src("dmx_flash", "Điện máy Xanh", GROUP_DIEN_MAY, KIND_JINA,
+         "https://www.dienmayxanh.com/flashsale",
+         r"^https://(?:www\.)?dienmayxanh\.com/[a-z0-9-]+/[a-z0-9-]+(?:\?code=\d+)?$",
+         aliases=("dmx flash", "flash sale dmx"), items=ITEMS_PRODUCT,
+         note="flash sale: từng sản phẩm kèm giá; đọc qua Jina"),
+    _src("cholon_sale", "Điện Máy Chợ Lớn", GROUP_DIEN_MAY, KIND_JINA,
+         "https://dienmaycholon.com/khuyen-mai",
+         r"^https://(?:www\.)?dienmaycholon\.com/[a-z0-9-]+/[a-z0-9-]+$",
+         aliases=("cho lon sale",), items=ITEMS_PRODUCT,
+         note="/khuyen-mai chuyển tới chiến dịch đang chạy, sản phẩm kèm giá; HTML trực tiếp "
+         "không có giá (JS) nên đọc qua Jina"),
     # ── Trung tâm thương mại TP.HCM ──
     _src("vincom", "Vincom", GROUP_TTTM, KIND_HTML,
          "https://vincom.com.vn/uu-dai",
@@ -139,6 +176,11 @@ def find_source(folded: str) -> Source | None:
         if folded == source.key or folded in source.aliases:
             return source
     return None
+
+
+def sources_for_label(label: str) -> list[Source]:
+    """Mọi nguồn cùng nhãn (vd Thế Giới Di Động: bài khuyến mãi + flash sale)."""
+    return [s for s in SOURCES if s.label == label]
 
 
 def find_group(folded: str) -> str | None:

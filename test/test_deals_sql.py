@@ -64,6 +64,27 @@ async def test_upsert_giu_first_seen_va_loc_theo_thoi_gian(delivery_db):
 
 
 @pytest.mark.asyncio
+async def test_san_pham_kem_gia(delivery_db):
+    row = {
+        **_row("sp", "Samsung Galaxy A27 5G"),
+        "kind": "product",
+        "price": 5_990_000,
+        "old_price": 8_490_000,
+        "discount_pct": 29,
+    }
+    assert await db.deals_upsert([row], T0) == ["https://vincom.com.vn/promotion/sp"]
+    got = (await db.deals_list_recent())[0]
+    assert (got["kind"], int(got["price"]), int(got["old_price"]), got["discount_pct"]) == (
+        "product",
+        5_990_000,
+        8_490_000,
+        29,
+    )
+    await db.deals_upsert([{**row, "price": None}], T0 + dt.timedelta(hours=1))
+    assert int((await db.deals_list_recent())[0]["price"]) == 5_990_000  # giữ giá cũ khi thiếu
+
+
+@pytest.mark.asyncio
 async def test_retention_xoa_deal_khong_con_thay(delivery_db):
     old = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=40)
     await db.deals_upsert([_row("old", "Deal cũ")], old)

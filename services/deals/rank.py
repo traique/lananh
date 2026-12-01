@@ -152,6 +152,16 @@ def base_score(candidate: Candidate, source: Source) -> int:
     return max(0, score)
 
 
+def product_score(pct: int, saving: int) -> int:
+    """Điểm sản phẩm đang giảm: % giảm là chính, tiền giảm tuyệt đối cộng thêm (tối đa 20:
+    giảm 2 triệu trở lên)."""
+    return max(0, min(pct, 99)) * 2 + min(max(saving, 0) // 100_000, 20)
+
+
+def is_product(row: dict) -> bool:
+    return str(row.get("kind") or "promo") == "product"
+
+
 def final_score(row: dict, now: dt.datetime) -> int:
     """Điểm lúc hiển thị: điểm gom + mới thấy trong 24 giờ."""
     score = int(row.get("score") or 0)

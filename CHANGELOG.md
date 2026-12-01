@@ -11,6 +11,15 @@ Quy ước:
 - Tăng Y khi có tính năng mới, Z khi chỉ sửa lỗi, X khi thay đổi lớn làm đổi cách dùng cũ.
 - Các bản 0.x được đánh số lại sau, gom theo các PR đã merge (#1 - #46).
 
+## 1.7.1 - 2026-12-01
+
+- /khuyenmai hiện deal ở mức sản phẩm: tên máy, giá sau giảm, % giảm, giá cũ (vd "Samsung
+  Galaxy A27 5G 8GB/128GB: 5.990.000đ (-29%, cũ 8.490.000đ)") từ flash sale Thế Giới Di
+  Động, Điện máy Xanh và trang chiến dịch Điện Máy Chợ Lớn.
+- Chương trình, voucher rút gọn còn vài dòng phía sau sản phẩm. Bản tin sáng, trang web
+  /khuyen-mai và lọc từ khoá (vd /khuyenmai samsung) cũng hiện theo sản phẩm.
+- Sửa tiêu đề chương trình bị lặp đôi ("Flash Sale... Flash Sale...") ở một số nguồn.
+
 ## 1.7.0 - 2026-12-01
 
 - Khuyến mãi hot: /khuyenmai xem deal đang có ở Điện máy Xanh, Thế Giới Di Động, Điện Máy

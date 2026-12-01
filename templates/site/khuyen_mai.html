@@ -3,7 +3,7 @@
 <div class="title-row">
   <div>
     <h1>Khuyến mãi hot hôm nay</h1>
-    <p class="sub">Chương trình giảm giá, voucher đang chạy ở các chuỗi điện máy, điện thoại và trung tâm thương mại TP.HCM, gom tự động từ trang chính thức của từng nơi.</p>
+    <p class="sub">Sản phẩm đang giảm giá (giá sau giảm, % giảm, giá cũ) từ flash sale Thế Giới Di Động, Điện máy Xanh, Điện Máy Chợ Lớn; chương trình, voucher đang chạy ở các chuỗi điện máy, điện thoại và trung tâm thương mại TP.HCM. Gom tự động từ trang chính thức của từng nơi.</p>
   </div>
 </div>
 {% include "_errors.html" %}
@@ -31,7 +31,7 @@
     {% for r in rows %}
     <li>
       <a href="{{ r.url }}" rel="nofollow noopener" target="_blank">{{ r.title }}</a>
-      <span class="meta">{{ r.label }}{% if r.discount_pct %} · giảm đến {{ r.discount_pct }}%{% endif %}{% if r.seen %} · thấy {{ r.seen }}{% endif %}</span>
+      <span class="meta">{% if r.product %}<strong>{{ r.price }}</strong>{% if r.discount_pct %} · -{{ r.discount_pct }}%{% endif %}{% if r.old_price %} · cũ {{ r.old_price }}{% endif %} · {{ r.label }}{% else %}{{ r.label }}{% if r.discount_pct %} · giảm đến {{ r.discount_pct }}%{% endif %}{% endif %}{% if r.seen %} · thấy {{ r.seen }}{% endif %}</span>
     </li>
     {% endfor %}
   </ol>

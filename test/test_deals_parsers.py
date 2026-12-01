@@ -20,16 +20,17 @@ def _titles(key, body, kind):
 def test_dmx_markdown_lay_tieu_de_sach_tu_thuoc_tinh_title():
     items = parsers.extract(src.by_key("dmx"), samples.DMX_MD, "markdown")
     titles = [c.title for c in items]
-    # "img menu Vay tiền mặt CAKE" (alt ảnh menu dính vào chữ) là nhiễu - bị bỏ ngay ở parser.
+    # Alt ảnh menu ("img menu") là nhiễu bị bỏ; chữ "Vay tiền mặt CAKE" còn lại qua parser
+    # nhưng rank loại vì không phải khuyến mãi.
     assert titles == [
+        "Vay tiền mặt CAKE",
         "GIẢM THÊM 1 TRIỆU KHI MUA BẾP TỪ ÂM TẠI ĐIỆN MÁY XANH",
         "Khuyến mãi máy lọc nước tháng 12 tại Điện máy XANH - Giá ưu đãi, trả chậm 0%, tặng tủ lạnh mini",
         "Máy lọc nước - Bỏ Cũ Lấy Mới: Giảm thêm 1 - 3 triệu trong tháng 12",
     ]
     # Link menu/phân trang/flashsale không khớp item_re; "1 ngày trước" không dính vào tiêu đề.
     assert all(c.url.startswith("https://www.dienmayxanh.com/khuyen-mai/") for c in items)
-    assert all(rank.is_promo(c.title, src.by_key("dmx")) for c in items)
-    assert not rank.is_promo("Vay tiền mặt CAKE lãi suất thấp", src.by_key("dmx"))
+    assert [rank.is_promo(c.title, src.by_key("dmx")) for c in items] == [False, True, True, True]
 
 
 def test_tgdd_markdown_chon_ban_tieu_de_khong_dinh_ten_tac_gia():
@@ -196,3 +197,77 @@ def test_render_gom_theo_nhom_va_cat_khi_dai():
     many = [dict(rows[1], url=f"https://d/{i}", title=f"Deal số {i} " * 5) for i in range(40)]
     short = fmt.render(many, NOW, max_chars=600)
     assert len(short) <= 700 and "deal nữa" in short
+
+
+# ─── Sản phẩm đang giảm (flash sale, trang chiến dịch) ───────────────────────
+
+
+def test_products_tu_flash_sale_mwg_va_cho_lon():
+    tgdd = parsers.extract_products(src.by_key("tgdd_flash"), samples.TGDD_FLASH_MD)
+    assert [(p.name, p.price, p.old_price, p.pct) for p in tgdd] == [
+        ("OPPO A6x 4GB/128GB", 7_490_000, 7_990_000, 6),
+        ("Samsung Galaxy A27 5G 8GB/128GB", 5_990_000, 8_490_000, 29),
+    ]  # AirPods không ghi giá cũ -> không phải deal; link voucher không có giá
+    assert (
+        tgdd[1].url == "https://www.thegioididong.com/dtdd/samsung-galaxy-a27-5g?code=0131491005300"
+    )
+    dmx = parsers.extract_products(src.by_key("dmx_flash"), samples.DMX_FLASH_MD)
+    assert [(p.name[:20], p.pct) for p in dmx] == [
+        ("Samsung Inverter 382", 36),
+        ("Nồi cơm điện tử Sunh", 63),
+    ]
+    cholon = parsers.extract_products(src.by_key("cholon_sale"), samples.CHOLON_SALE_MD)
+    assert [(p.name, p.price, p.old_price, p.pct) for p in cholon] == [
+        ("Máy Lọc Nước RO Hydrogen Kangaroo KGHP66", 3_599_000, 5_590_000, 36),  # title attr
+        (
+            "Candy Bếp Ba Hồng Ngoại Điện Từ CMI732N/1 - Xuất Xứ Bồ Đào Nha",
+            3_990_000,
+            10_990_000,
+            64,
+        ),
+    ]
+    assert (
+        cholon[0].url
+        == "https://dienmaycholon.com/may-loc-nuoc/may-loc-nuoc-ro-hydrogen-kangaroo-kghp66"
+    )
+    assert rank.product_score(29, 2_500_000) == 29 * 2 + 20
+    assert rank.product_score(6, 500_000) == 12 + 5
+
+
+def test_tieu_de_khong_bi_noi_doi_alt_anh_va_chu():
+    md = (
+        "[![Image 2: Flash Sale Black Friday 29/11: Loạt laptop, tivi giảm đến 71%](https://x/c.jpg) "
+        "Flash Sale Black Friday 29/11: Loạt laptop, tivi giảm đến 71%]"
+        "(https://cellphones.com.vn/sforum/flash-sale-sang-29-11-2026)"
+    )
+    items = parsers.extract(src.by_key("cellphones"), md, "markdown")
+    assert [c.title for c in items] == [
+        "Flash Sale Black Friday 29/11: Loạt laptop, tivi giảm đến 71%"
+    ]
+    assert (
+        parsers.clean_title("Nitori giảm 50% đồ gia dụng Nitori giảm 50% đồ gia dụng")
+        == "Nitori giảm 50% đồ gia dụng"
+    )
+
+
+def test_render_san_pham_truoc_chuong_trinh_sau():
+    rows = [
+        {"source": "vincom", "group_key": "tttm", "title": "Nitori giảm 50%", "url": "https://v/1",
+         "discount_pct": 50},
+        {"source": "tgdd_flash", "group_key": "dien_may", "title": "Samsung Galaxy A27 5G 8GB/128GB",
+         "url": "https://t/1", "discount_pct": 29, "kind": "product", "price": 5_990_000,
+         "old_price": 8_490_000},
+        {"source": "cellphones", "group_key": "dien_may", "title": "Flash sale tối 29/11 giảm sâu",
+         "url": "https://c/1", "discount_pct": None},
+    ]  # fmt: skip
+    text = fmt.render(rows, NOW)
+    assert (
+        "1. Samsung Galaxy A27 5G 8GB/128GB: 5.990.000đ (-29%, cũ 8.490.000đ) · Thế Giới Di Động\n   https://t/1"
+        in text
+    )
+    assert (
+        text.index("📱 Sản phẩm đang giảm sâu")
+        < text.index("🎯 Chương trình đang chạy")
+        < text.index("🏬 Trung tâm")
+    )
+    assert "2. CellphoneS: Flash sale tối 29/11 giảm sâu" in text and "3. Vincom: Nitori" in text

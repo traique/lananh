@@ -33,6 +33,9 @@ _BODIES = {
     "https://lottemart.com.vn/category/tin-tuc/uu-dai-tu-lotte-mart/feed/": samples.LOTTE_RSS,
     "https://gigamall.com.vn/vn/khuyen-mai-su-kien/khuyen-mai/": samples.GIGAMALL_HTML,
     "https://r.jina.ai/https://vanhanhmall.com/uu-dai-vhm/": samples.VANHANH_MD,
+    "https://r.jina.ai/https://www.thegioididong.com/flashsale": samples.TGDD_FLASH_MD,
+    "https://r.jina.ai/https://www.dienmayxanh.com/flashsale": samples.DMX_FLASH_MD,
+    "https://r.jina.ai/https://dienmaycholon.com/khuyen-mai": samples.CHOLON_SALE_MD,
 }
 
 
@@ -145,6 +148,9 @@ async def test_gom_moi_nguon_ghi_kho_va_moc_gom(world):
     )  # 2025
     row = next(r for r in world.db.deals.values() if r["source"] == "vincom")
     assert row["discount_pct"] == 50 and row["group_key"] == "tttm" and row["score"] > 50
+    product = next(r for r in world.db.deals.values() if "galaxy-a27" in r["url_key"])
+    assert product["kind"] == "product" and product["price"] == 5_990_000
+    assert product["old_price"] == 8_490_000 and product["discount_pct"] == 29
     assert world.db.settings[collect.LAST_RUN_KEY] == NOW.isoformat()
     # Gom lại: không thêm dòng mới, first_seen giữ nguyên.
     later = NOW + dt.timedelta(hours=6)
@@ -267,8 +273,9 @@ async def test_ban_tin_chi_gui_deal_moi_va_im_lang_khi_khong_co(world):
     assert await delivery.run_due(NOW) == 1
     uid, text = world.telegram[0]
     assert uid == OWNER and text.startswith("🛍️ Khuyến mãi hot 01/12 anh ơi")
-    assert "📱 Điện máy, điện thoại" in text and "🏬 Trung tâm thương mại" in text
+    assert "📱 Sản phẩm đang giảm sâu" in text and "🏬 Trung tâm thương mại" in text
     assert text.count("\n   https://") <= config.DEALS_MAX_ITEMS
+    assert text.count("\n   https://") >= 8 and "(-" in text
     assert world.db.settings[f"deals_sent:telegram:{OWNER}"] == NOW.isoformat()
     # Cùng ngày không gửi lại; hôm sau không có deal mới -> im lặng nhưng vẫn đánh dấu.
     assert await delivery.run_due(NOW + dt.timedelta(hours=1)) == 0
@@ -365,9 +372,22 @@ async def test_lenh_khuyenmai_tra_cuu_loc_va_cai_dat(world):
     assert "đang trống" in empty and commands._bg_collect is not None
     await commands._bg_collect
     top = await deals.handle("", OWNER, "telegram", True)
-    assert top.startswith("🛍️ KHUYẾN MÃI HOT 01/12") and "Vincom:" in top and "Điện máy Xanh:" in top
+    assert top.startswith("🛍️ KHUYẾN MÃI HOT ") and "Vincom:" in top
+    assert "📱 Sản phẩm đang giảm sâu" in top and "🎯 Chương trình đang chạy" in top
+    assert (
+        "Nồi cơm điện tử Sunhouse 1.8 lít SHD8911: 790.000đ (-63%, cũ 2.170.000đ) · Điện máy Xanh"
+        in top
+    )
+    assert top.index("Sunhouse") < top.index("Vincom:")
     vincom = await deals.handle("vincom", OWNER, "telegram", True)
-    assert "Vincom - khuyến mãi đang có" in vincom and "Điện máy Xanh:" not in vincom
+    assert "Vincom - khuyến mãi đang có" in vincom and "Điện máy Xanh" not in vincom
+    samsung = await deals.handle("samsung", OWNER, "telegram", True)
+    assert "Samsung Galaxy A27 5G 8GB/128GB: 5.990.000đ (-29%" in samsung
+    assert "Samsung Inverter 382 lít" in samsung
+    tgdd = await deals.handle("tgdd", OWNER, "telegram", True)
+    assert (
+        "OPPO A6x" in tgdd and "Giảm ngay 2 triệu khi mua iPhone 18 Pro" in tgdd
+    )  # bài + flash sale
     group = await deals.handle("tttm", OWNER, "telegram", True)
     assert "Trung tâm thương mại" in group and "Gigamall:" in group
     keyword = await deals.handle("máy lọc nước", OWNER, "telegram", True)
@@ -409,6 +429,9 @@ def test_moi_nguon_co_item_re_khop_url_mau():
         "lotte_tin": "https://lottemart.com.vn/tin-tuc/uu-dai-tu-lotte-mart/hoan-100-000d",
         "gigamall": "https://gigamall.com.vn/vn/khuyen-mai-su-kien/khuyen-mai/black-friday",
         "vanhanh": "https://vanhanhmall.com/black-friday-van-hanh-mall",
+        "tgdd_flash": "https://www.thegioididong.com/dtdd/samsung-galaxy-a27-5g?code=0131491005300",
+        "dmx_flash": "https://www.dienmayxanh.com/tu-lanh/samsung-inverter-382-lit?code=3051097002133",
+        "cholon_sale": "https://dienmaycholon.com/may-loc-nuoc/may-loc-nuoc-ro-hydrogen-kangaroo-kghp66",
     }
     for source in src.SOURCES:
         assert source.item_re.match(sample_urls[source.key]), source.key

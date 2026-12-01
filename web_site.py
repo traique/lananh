@@ -1519,6 +1519,7 @@ _DEALS_TIMEOUT_SEC = 8.0
 
 def _deal_rows(rows: list[dict], now: dt.datetime) -> list[dict]:
     from services.deals import format as deal_format
+    from services.deals import rank as deal_rank
 
     out = []
     for r in rows:
@@ -1534,6 +1535,9 @@ def _deal_rows(rows: list[dict], now: dt.datetime) -> list[dict]:
                 "discount_pct": r.get("discount_pct"),
                 "seen": seen,
                 "group_key": r.get("group_key"),
+                "product": deal_rank.is_product(r),
+                "price": deal_format.vnd(r.get("price")),
+                "old_price": deal_format.vnd(r.get("old_price")),
             }
         )
     return out
@@ -1572,10 +1576,22 @@ async def deals_page(request: Request) -> HTMLResponse:
         rows = [r for r in rows if r.get("source") == source]
     if q:
         rows = [r for r in rows if deal_rank.matches(r, q)]
-    chosen = deal_rank.pick_top(rows, now, _DEALS_LIMIT, per_source=_DEALS_PER_SOURCE)
-    shaped = _deal_rows(chosen, now)
-    blocks = [
-        (label, [r for r in shaped if r["group_key"] == key])
+    products = deal_rank.pick_top(
+        [r for r in rows if deal_rank.is_product(r)],
+        now,
+        _DEALS_LIMIT,
+        per_source=_DEALS_PER_SOURCE,
+    )
+    promos = deal_rank.pick_top(
+        [r for r in rows if not deal_rank.is_product(r)],
+        now,
+        _DEALS_LIMIT,
+        per_source=_DEALS_PER_SOURCE,
+    )
+    shaped = _deal_rows(products + promos, now)
+    blocks = [("Sản phẩm đang giảm sâu", [r for r in shaped if r["product"]])]
+    blocks += [
+        (label, [r for r in shaped if r["group_key"] == key and not r["product"]])
         for key, label in deal_sources.GROUP_LABELS.items()
     ]
     blocks = [(label, items) for label, items in blocks if items]

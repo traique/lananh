@@ -1,6 +1,7 @@
 """Lệnh /khuyenmai dùng chung Telegram, Zalo, Zoom (handler mỏng từng kênh gọi ``handle``):
 
-- ``/khuyenmai``: top deal hot đang có (từ kho, không gọi mạng khi kho còn mới).
+- ``/khuyenmai``: top deal đang có (từ kho, không gọi mạng khi kho còn mới): sản phẩm đang
+  giảm sâu (tên, giá sau giảm, % giảm, giá cũ) trước, chương trình đang chạy sau.
 - ``/khuyenmai <từ khoá>``: lọc theo tiêu đề (máy lạnh, iphone, vincom...).
 - ``/khuyenmai <nguồn|nhóm>``: dmx, tgdd, cholon, nguyenkim, cellphones, hoangha, vincom,
   lotte, gigamall, vanhanh; nhóm "dienmay" | "tttm".
@@ -77,7 +78,8 @@ async def _lookup(filter_text: str, now: dt.datetime, you: str, me: str) -> str:
     group = src.find_group(folded) if source is None else None
     header = f"🛍️ KHUYẾN MÃI HOT {now:%d/%m}"
     if source is not None:
-        rows = [r for r in rows if r.get("source") == source.key]
+        keys = {s.key for s in src.sources_for_label(source.label)}
+        rows = [r for r in rows if r.get("source") in keys]
         header = f"🛍️ {source.label} - khuyến mãi đang có"
         limit = _KEYWORD_LIMIT
     elif group is not None:
@@ -95,8 +97,10 @@ async def _lookup(filter_text: str, now: dt.datetime, you: str, me: str) -> str:
             f'{me.capitalize()} chưa thấy khuyến mãi nào khớp "{filter_text.strip()[:_MAX_KEYWORD]}" '
             f"trong 7 ngày qua, {you} thử từ khoá khác hoặc /khuyenmai nguon xem các nguồn nha."
         )
-    per_source = 15 if source is not None else rank.MAX_PER_SOURCE
-    chosen = rank.pick_top(rows, now, limit, per_source=per_source)
+    if source is not None:
+        chosen = rank.pick_top(rows, now, limit, per_source=limit)
+    else:
+        chosen = delivery.pick_mixed(rows, now, limit)
     footer = "/khuyenmai <từ khoá> để lọc · /khuyenmai on nhận deal mới mỗi sáng"
     return fmt.render(chosen, now, header=header, footer=footer)
 

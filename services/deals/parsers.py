@@ -65,9 +65,21 @@ class Candidate:
     published: dt.datetime | None = None
 
 
+def _unrepeat(text: str) -> str:
+    """ "Tiêu đề Tiêu đề" (alt ảnh + chữ cùng nội dung) -> "Tiêu đề"."""
+    half = len(text) // 2
+    if (
+        len(text) >= 24
+        and " " in text[half - 1 : half + 1]
+        and text[:half].strip().casefold() == text[half:].strip().casefold()
+    ):
+        return text[:half].strip()
+    return text
+
+
 def clean_title(raw: str) -> str:
     text = _WS_RE.sub(" ", (raw or "").replace("\xa0", " ")).strip()
-    text = _HEADING_RE.sub("", text).strip(" -–|")
+    text = _unrepeat(_HEADING_RE.sub("", text).strip(" -–|"))
     text = _RULES_TAIL_RE.sub("", text)
     text = _TRAILING_META_RE.sub("", text)
     if len(_DATE_THEN_TEXT_RE.sub("", text)) >= _MIN_TITLE:
@@ -89,19 +101,121 @@ def _image_alt(alt: str) -> str:
     return cleaned
 
 
+_ALT_MARK_RE = re.compile(r"\x01(.*?)\x02")
+
+
+def _split_link_text(inner: str) -> tuple[str, list[str]]:
+    """Chữ trong link (đã bỏ ảnh) và các alt ảnh lồng trong link (bỏ "Image N")."""
+    alts = [alt for alt in _ALT_MARK_RE.findall(inner) if alt]
+    return _ALT_MARK_RE.sub(" ", inner), alts
+
+
 def links_from_markdown(markdown: str, base_url: str) -> list[tuple[str, str]]:
-    """[(url, tiêu đề)] từ markdown Jina Reader. Ảnh lồng trong link được thay bằng alt
-    (bỏ "Image N"); tiêu đề ưu tiên thuộc tính title của link, rồi tới chữ trong link."""
+    """[(url, tiêu đề)] từ markdown Jina Reader: mỗi link cho tối đa 3 ứng viên - thuộc
+    tính title, chữ trong link (không gồm alt ảnh), alt ảnh lồng trong link - bộ lọc sau
+    chọn (alt bằng tiêu đề không bị nối đôi thành "Tiêu đề Tiêu đề")."""
     out: list[tuple[str, str]] = []
-    text = _MD_IMAGE_RE.sub(lambda m: " " + _image_alt(m.group(1)) + " ", markdown or "")
+    text = _MD_IMAGE_RE.sub(lambda m: f"\x01{_image_alt(m.group(1))}\x02", markdown or "")
     for match in _MD_LINK_RE.finditer(text):
         inner, href, title_attr = match.group(1), match.group(2), match.group(3)
         url = urljoin(base_url, href.strip())
-        for title in (title_attr or "", inner):
+        rest, alts = _split_link_text(inner)
+        for title in (title_attr or "", rest, *alts):
             if clean_title(title):
                 out.append((url, title))
-                break
     return out
+
+
+# ─── Sản phẩm kèm giá (flash sale, trang chiến dịch) ─────────────────────────
+
+_PRICE_RE = re.compile(r"^\s*(\d{1,3}(?:\.\d{3})+)\s*[đ₫]\s*$")
+_OLD_PRICE_RE = re.compile(r"^\s*~~(\d{1,3}(?:\.\d{3})+)\s*[đ₫]~~\s*-(\d{1,2})%\s*$")
+# Điện Máy Chợ Lớn: "### Tên 3.599.000₫ -36% 5.590.000 ₫ Quà ..." trong 1 link.
+_INLINE_PRODUCT_RE = re.compile(
+    r"#{2,4}\s*(?P<name>.+?)\s+(?P<price>\d{1,3}(?:\.\d{3})+)\s*[đ₫]\s*-(?P<pct>\d{1,2})%"
+    r"\s*(?P<old>\d{1,3}(?:\.\d{3})+)\s*[đ₫]"
+)
+_MIN_PRODUCT_NAME = 6
+_MAX_PRODUCTS_PER_SOURCE = 40
+_PRICE_RANGE = (20_000, 500_000_000)
+
+
+@dataclass(frozen=True)
+class Product:
+    url: str
+    name: str
+    price: int
+    old_price: int
+    pct: int
+
+
+def _vnd(raw: str) -> int:
+    return int(raw.replace(".", ""))
+
+
+def _product(url: str, name: str, price: int, old: int, pct: int) -> Product | None:
+    name = clean_title(name)
+    if len(name) < _MIN_PRODUCT_NAME or not _PRICE_RANGE[0] <= price <= _PRICE_RANGE[1]:
+        return None
+    if old <= price or not 1 <= pct <= 99:
+        return None
+    return Product(url, name[:_MAX_TITLE], price, old, pct)
+
+
+def products_from_markdown(markdown: str, base_url: str) -> list[Product]:
+    """Sản phẩm đang giảm từ markdown Jina của trang flash sale/chiến dịch. Hai dạng:
+
+    - MWG (TGDĐ, DMX): trên 1 dòng "[Tên](url "Tên")[thông số](url)[7.490.000đ](url)
+      [~~7.990.000đ~~-6%](url)" - tên lấy ở link có thuộc tính title.
+    - Chợ Lớn: 1 link gồm "### Tên 3.599.000₫ -36% 5.590.000 ₫ ...".
+    Sản phẩm không ghi giá cũ/% giảm thì bỏ (không phải deal)."""
+    out: list[Product] = []
+    seen: set[str] = set()
+    text = _MD_IMAGE_RE.sub(" ", markdown or "")
+    for line in text.splitlines():
+        if "đ" not in line and "₫" not in line:
+            continue
+        links = [
+            (m.group(1), urljoin(base_url, m.group(2).strip()), m.group(3))
+            for m in _MD_LINK_RE.finditer(line)
+        ]
+        if not links:
+            continue
+        found: Product | None = None
+        name = next((t for _, _, t in links if t), None) or next(
+            (inner for inner, _, _ in links if len(clean_title(inner)) >= _MIN_PRODUCT_NAME), None
+        )
+        price = next((m for inner, _, _ in links if (m := _PRICE_RE.match(inner))), None)
+        old = next((m for inner, _, _ in links if (m := _OLD_PRICE_RE.match(inner))), None)
+        if name and price and old:
+            found = _product(
+                links[0][1], name, _vnd(price.group(1)), _vnd(old.group(1)), int(old.group(2))
+            )
+        else:
+            for inner, url, title_attr in links:
+                inline = _INLINE_PRODUCT_RE.search(inner)
+                if inline:
+                    found = _product(
+                        url,
+                        title_attr or inline.group("name"),
+                        _vnd(inline.group("price")),
+                        _vnd(inline.group("old")),
+                        int(inline.group("pct")),
+                    )
+                    break
+        if found is None or found.url in seen:
+            continue
+        seen.add(found.url)
+        out.append(found)
+        if len(out) >= _MAX_PRODUCTS_PER_SOURCE:
+            break
+    return out
+
+
+def extract_products(source: Source, body: bytes | str) -> list[Product]:
+    text = body.decode("utf-8", "replace") if isinstance(body, bytes) else body
+    products = [p for p in products_from_markdown(text, source.url) if _accept(source, p.url)]
+    return [Product(_accept(source, p.url), p.name, p.price, p.old_price, p.pct) for p in products]
 
 
 def links_from_html(html: bytes | str, base_url: str) -> list[tuple[str, str]]:
