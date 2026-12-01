@@ -425,6 +425,21 @@ MORNING_BRIEF_ABSORB_NEWS = _env_bool("MORNING_BRIEF_ABSORB_NEWS", True)
 MORNING_BRIEF_AI_INTRO = _env_bool("MORNING_BRIEF_AI_INTRO", False)
 # Dòng tổng chi tiêu tháng này của chính người nhận (chỉ hiện khi đã ghi khoản nào).
 MORNING_BRIEF_EXPENSES = _env_bool("MORNING_BRIEF_EXPENSES", True)
+# Khuyến mãi điện máy / trung tâm thương mại (services/deals): bản tin hằng ngày
+# /khuyenmai on [giờ], gom lại mỗi DEALS_REFRESH_HOURS giờ, tối đa DEALS_MAX_ITEMS deal/tin.
+DEALS_ENABLED = _env_bool("DEALS_ENABLED", True)
+DEALS_DEFAULT_HOUR = max(6, min(22, _env_int("DEALS_DEFAULT_HOUR", 9)))
+DEALS_REFRESH_HOURS = max(1, min(48, _env_int("DEALS_REFRESH_HOURS", 6)))
+DEALS_MAX_ITEMS = max(3, min(30, _env_int("DEALS_MAX_ITEMS", 10)))
+# Tối đa số người dùng Zalo nhận bản tin khuyến mãi (0 = tắt trên Zalo).
+DEALS_MAX_MEMBERS = max(0, min(100, _env_int("DEALS_MAX_MEMBERS", 20)))
+# Bản tin AI mỗi sáng (services/ai_news.py): giờ:phút VN, nguồn (csv: smol,hf,arxiv,
+# alphaxiv,aa,batch; trống = tất cả), số bài Hugging Face lấy theo upvote.
+AI_NEWS_ENABLED = _env_bool("AI_NEWS_ENABLED", True)
+AI_NEWS_HOUR_VN = max(0, min(23, _env_int("AI_NEWS_HOUR_VN", 8)))
+AI_NEWS_MINUTE_VN = max(0, min(59, _env_int("AI_NEWS_MINUTE_VN", 30)))
+AI_NEWS_SOURCES = os.getenv("AI_NEWS_SOURCES", "").strip()
+AI_NEWS_PAPERS = max(1, min(10, _env_int("AI_NEWS_PAPERS", 5)))
 # Tin ngắn kiểu "cafe 45k", "đổ xăng 1tr2" được ghi chi tiêu bằng code (không tốn AI);
 # false = chỉ ghi khi nói rõ "ghi chi tiêu ..." (router AI) hoặc /chitieu.
 EXPENSE_CHAT_CAPTURE = _env_bool("EXPENSE_CHAT_CAPTURE", True)

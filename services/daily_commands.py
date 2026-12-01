@@ -7,7 +7,7 @@
   /xoso tinh — danh sách đài theo miền (đánh dấu đài quay hôm nay).
 - /thoitiet [địa điểm] — thời tiết; /thoitiet nha <tỉnh> đặt thành phố mặc định
   riêng (/thoitiet nha xem, /thoitiet nha xoa).
-- /bantin [on|off|giờ|tin on|off|xang on|off|xem] — bản tin sáng cá nhân.
+- /bantin [on|off|giờ|tin on|off|xang on|off|khuyenmai on|off|xem] — bản tin sáng cá nhân.
 
 Handler Telegram và channel_command_service (Zalo/Zoom) chỉ chuyển lệnh vào đây.
 """
@@ -200,6 +200,8 @@ def _brief_status(settings: morning_brief.BriefSettings, channel: str, home: str
     ]
     if settings.fuel:
         sections.append("giá xăng dầu")
+    if settings.deals:
+        sections.append("khuyến mãi mới")
     if settings.news_enabled(channel):
         sections.append("tin đáng chú ý")
     lines = [f"☀️ Bản tin sáng: {state}", "Gồm: " + ", ".join(sections) + "."]
@@ -208,7 +210,7 @@ def _brief_status(settings: morning_brief.BriefSettings, channel: str, home: str
     lines.append(
         f"Lệnh: /bantin on|off · /bantin 6 (giờ {morning_brief.MIN_HOUR}-"
         f"{morning_brief.MAX_HOUR}h) · /bantin tin on|off · /bantin xang on|off (giá xăng) · "
-        "/bantin xem (xem thử) · /thoitiet nha <tỉnh>"
+        "/bantin khuyenmai on|off (deal mới) · /bantin xem (xem thử) · /thoitiet nha <tỉnh>"
     )
     return "\n".join(lines)
 
@@ -223,6 +225,7 @@ async def bantin(user_id: int, argument: str, channel: str) -> str:
     hour_match = re.fullmatch(r"(\d{1,2})\s*(?:h|g|gio|:00)?", arg)
     news_match = re.fullmatch(r"tin\s+(\S+)", arg)
     fuel_match = re.fullmatch(r"(?:xang|xang dau|gia xang)\s+(\S+)", arg)
+    deals_match = re.fullmatch(r"(?:khuyen mai|khuyenmai|km|deal)\s+(\S+)", arg)
     error = None
     if toggle is not None:
         error = await morning_brief.set_enabled(channel, user_id, toggle)
@@ -239,6 +242,8 @@ async def bantin(user_id: int, argument: str, channel: str) -> str:
         await morning_brief.set_news(channel, user_id, bool(parse_on_off(news_match.group(1))))
     elif fuel_match and parse_on_off(fuel_match.group(1)) is not None:
         await morning_brief.set_fuel(channel, user_id, bool(parse_on_off(fuel_match.group(1))))
+    elif deals_match and parse_on_off(deals_match.group(1)) is not None:
+        await morning_brief.set_deals(channel, user_id, bool(parse_on_off(deals_match.group(1))))
     elif arg:
         return _brief_status(await morning_brief.get_settings(channel, user_id), channel, "").split(
             "\n"

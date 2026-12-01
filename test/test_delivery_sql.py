@@ -600,6 +600,13 @@ async def test_retention_sql_deletes_only_old_sent_rows(delivery_db, monkeypatch
         "(1,'telegram','old queued','queued',now()-interval '40 days'),"
         "(1,'telegram','new done','failed',now())"
     )
+    # Kho khuyến mãi (migrations/034): chỉ xoá deal không còn thấy trên trang quá hạn giữ.
+    await pool.execute(
+        "INSERT INTO deals (source,group_key,url_key,url,title,first_seen,last_seen) VALUES "
+        "('vincom','tttm','k-old','https://v/old','deal cũ',"
+        "now()-interval '60 days',now()-interval '40 days'),"
+        "('vincom','tttm','k-new','https://v/new','deal mới',now()-interval '60 days',now())"
+    )
     result = await db_maintenance.prune_retention()
     assert result == {
         "user_calls": 1,
@@ -615,7 +622,9 @@ async def test_retention_sql_deletes_only_old_sent_rows(delivery_db, monkeypatch
         "answer_feedback": 1,
         "backup_runs": 0,
         "app_devices": 0,
+        "deals": 1,
     }
+    assert await pool.fetchval("SELECT title FROM deals") == "deal mới"
     assert [r["prompt"] for r in await pool.fetch("SELECT prompt FROM bg_jobs ORDER BY id")] == [
         "old queued",
         "new done",

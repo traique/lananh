@@ -31,6 +31,7 @@ from handlers import (
     chat_router,
     commands,
     daily_data_commands,
+    deal_commands,
     expense_commands,
     document_handler,
     feedback_commands,
@@ -48,6 +49,7 @@ from handlers import (
 )
 from services import channel_chat_service, command_catalog, memory_service, proactive_service
 from services import morning_brief
+from services import deals
 from services import expense_service  # noqa: F401 - đăng ký mục "expenses" của bản tin sáng
 from services import ngay_nho  # noqa: F401 - đăng ký mục "ngay_nho" của bản tin sáng
 from services import portfolio_alerts, rag_clean_service
@@ -82,6 +84,7 @@ _HANDLER_MODULES = {
     for module in (
         commands,
         daily_data_commands,
+        deal_commands,
         expense_commands,
         feedback_commands,
         job_commands,
@@ -123,6 +126,7 @@ async def _post_init(app):
     portfolio_events.start()
     price_alerts.start(config.ALLOWED_USER_ID)
     morning_brief.start()
+    deals.start()
     memory_service.start()
     proactive_service.start()
     # Việc nền /viec + tác vụ định kỳ (routines đăng ký vòng xếp lịch vào bộ chạy nền).
@@ -149,6 +153,7 @@ async def _post_shutdown(app):
     await run_step("portfolio events", portfolio_events.stop())
     await run_step("price alerts", price_alerts.stop())
     await run_step("morning brief", morning_brief.stop())
+    await run_step("deals", deals.stop())
     await run_step("idempotency cleanup task", idempotency.stop_cleanup_task())
     await run_step("provider monitor task", monitor_service.stop())
     await run_step("proactive follow-ups", proactive_service.stop())
@@ -297,6 +302,7 @@ def build_application():
     portfolio_alerts.set_notify_callback(notify)
     portfolio_push.set_notify_callback(notify)
     morning_brief.set_notify_callback(notify)
+    deals.set_notify_callback(notify)
     proactive_service.set_notify_callback(notify)
     notify_hub.set_telegram_sender(notify)
     return app

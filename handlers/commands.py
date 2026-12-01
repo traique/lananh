@@ -708,6 +708,22 @@ async def tintuc_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
 
 @common.restricted
+async def tinai_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Bản tin AI: trả về đúng chat Telegram hiện tại; `/tinai gui` gửi Zalo + Zoom."""
+    from services import ai_news
+
+    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action="typing")
+    try:
+        outputs = await ai_news.command(common.extract_arg(context))
+    except Exception:
+        logger.exception("Lỗi /tinai")
+        await update.message.reply_text("❌ Có lỗi khi tổng hợp bản tin AI. Thử lại sau nhé.")
+        return
+    for text in outputs:
+        await common.reply_long_text(update.message, text)
+
+
+@common.restricted
 async def history_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user_id = update.effective_user.id
     rows = await db.get_history(user_id, limit=HISTORY_LIMIT)

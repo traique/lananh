@@ -76,6 +76,7 @@ class BriefSettings:
     hour: int = 7
     news: bool | None = None  # None = theo mặc định kênh
     fuel: bool = False  # mục giá xăng dầu (mặc định tắt)
+    deals: bool = False  # mục khuyến mãi mới (services/deals, mặc định tắt)
 
     def news_enabled(self, channel: str) -> bool:
         # Telegram: tin RSS tắt mặc định (lựa chọn của chủ bot), bật bằng /bantin tin on.
@@ -98,12 +99,19 @@ def parse_settings(raw: str | None) -> BriefSettings:
         hour=hour,
         news=news if isinstance(news, bool) else None,
         fuel=data.get("fuel") is True,
+        deals=data.get("deals") is True,
     )
 
 
 def dump_settings(settings: BriefSettings) -> str:
     return json.dumps(
-        {"on": settings.on, "hour": settings.hour, "news": settings.news, "fuel": settings.fuel}
+        {
+            "on": settings.on,
+            "hour": settings.hour,
+            "news": settings.news,
+            "fuel": settings.fuel,
+            "deals": settings.deals,
+        }
     )
 
 
@@ -181,6 +189,11 @@ async def set_news(channel: str, user_id: int, news: bool) -> None:
 async def set_fuel(channel: str, user_id: int, fuel: bool) -> None:
     current = await get_settings(channel, user_id)
     await save_settings(channel, user_id, replace(current, fuel=fuel))
+
+
+async def set_deals(channel: str, user_id: int, deals: bool) -> None:
+    current = await get_settings(channel, user_id)
+    await save_settings(channel, user_id, replace(current, deals=deals))
 
 
 async def replaces_telegram_digest(user_id: int) -> bool:

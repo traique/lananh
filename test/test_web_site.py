@@ -1690,3 +1690,75 @@ async def test_form_tu_vi_chon_nam_xem(client):
     html = (await client.post("/tu-vi", data={**form, "namxem": "abc"})).text
     assert "Năm xem là số từ 1900 đến 2100." in html
     assert 'name="namxem"' in (await client.get("/tu-vi")).text
+
+
+# ─── Khuyến mãi /khuyen-mai ──────────────────────────────────────────────────
+
+
+@pytest.fixture
+def deal_store(monkeypatch):
+    from core import database as db
+
+    now = dt.datetime.now(web_site._VN_TZ)
+    rows = [
+        {
+            "source": "vincom",
+            "group_key": "tttm",
+            "url_key": "https://vincom.com.vn/promotion/nitori",
+            "url": "https://vincom.com.vn/promotion/nitori",
+            "title": "Nitori Black Friday: Ưu đãi tối đa 50% đồ gia dụng <b>đến 30/11</b>",
+            "summary": "",
+            "discount_pct": 50,
+            "score": 70,
+            "first_seen": now,
+            "last_seen": now,
+        },
+        {
+            "source": "dmx",
+            "group_key": "dien_may",
+            "url_key": "https://dienmayxanh.com/khuyen-mai/may-lanh-1",
+            "url": "https://www.dienmayxanh.com/khuyen-mai/may-lanh-1",
+            "title": "Máy lạnh Daikin giảm 30%, tặng công lắp đặt",
+            "summary": "",
+            "discount_pct": 30,
+            "score": 40,
+            "first_seen": now - dt.timedelta(days=1),
+            "last_seen": now,
+        },
+    ]
+    state = {"down": False, "rows": rows}
+
+    async def list_recent(**kwargs):
+        if state["down"]:
+            raise RuntimeError("db down")
+        return list(state["rows"])
+
+    async def get_setting(key):
+        return now.isoformat() if key == "deals:last_collect" else None
+
+    monkeypatch.setattr(db, "deals_list_recent", list_recent)
+    monkeypatch.setattr(db, "get_setting", get_setting)
+    return state
+
+
+async def test_trang_khuyen_mai(client, deal_store):
+    r = await client.get("/khuyen-mai")
+    html = r.text
+    assert r.status_code == 200 and 'href="/khuyen-mai" aria-current="page"' in html
+    assert "Điện máy, điện thoại" in html and "Trung tâm thương mại (TP.HCM)" in html
+    assert "Máy lạnh Daikin giảm 30%" in html and "Vincom" in html and "Điện máy Xanh" in html
+    assert "&lt;b&gt;đến 30/11&lt;/b&gt;" in html and "<b>đến 30/11</b>" not in html  # escape
+    assert 'rel="nofollow noopener"' in html and "Gom lần cuối" in html
+    assert r.headers["cache-control"] == "no-cache"
+    # Lọc theo nhóm, nguồn, từ khoá.
+    html = (await client.get("/khuyen-mai?nhom=tttm")).text
+    assert "Nitori" in html and "Máy lạnh Daikin" not in html
+    html = (await client.get("/khuyen-mai?nguon=dmx")).text
+    assert "Máy lạnh Daikin" in html and "Nitori" not in html
+    html = (await client.get("/khuyen-mai?q=tủ+lạnh")).text
+    assert "Chưa có khuyến mãi nào khớp" in html
+    html = (await client.get("/khuyen-mai?nhom=la&nguon=la")).text
+    assert "Nitori" in html and "Máy lạnh Daikin" in html  # tham số lạ bị bỏ qua
+    deal_store["down"] = True
+    r = await client.get("/khuyen-mai")
+    assert r.status_code == 503 and "đang không đọc được" in r.text

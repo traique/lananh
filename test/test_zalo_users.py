@@ -236,6 +236,10 @@ async def test_remove_user(patched_db, monkeypatch):
                 f"voice_reply:{uid}",
                 # Giọng đọc riêng (/noi giong <tên>).
                 f"voice_name:{uid}",
+                # Bản tin khuyến mãi (/khuyenmai on, services/deals).
+                f"deals:zalo:{uid}",
+                f"deals_sent:zalo:{uid}",
+                f"deals_watch:zalo:{uid}",
             ],
         ),
     ) in [(q, a) for q, a in patched_db.data_deletes]

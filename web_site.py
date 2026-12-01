@@ -58,6 +58,7 @@ import functools
 import gzip
 import hashlib
 import json
+import logging
 import os
 import re
 import time
@@ -81,6 +82,7 @@ from markupsafe import Markup, escape
 
 import web_admin
 from core import config
+from core import database as db
 from services import (
     calendar_query,
     can_chi,
@@ -125,6 +127,7 @@ _SITEMAP_PATHS = (
     "/xo-so",
     "/gia-vang",
     "/gia-xang",
+    "/khuyen-mai",
     "/tuoi",
     "/tu-vi",
     "/ky-mon",
@@ -134,9 +137,25 @@ _SITEMAP_PATHS = (
 # fbclid/utm_* do Facebook/Zalo gắn, mã thông báo tạm ?tb=, số vé dò).
 _LOTTERY_SHORT = {"mn": "XSMN", "mt": "XSMT", "mb": "XSMB"}
 # Trang đổi số liệu mỗi ngày (lastmod hôm nay trong sitemap).
-_DAILY_PATHS = frozenset({"/", "/lich", "/thoi-tiet", "/xo-so", "/gia-vang", "/gia-xang"})
+_DAILY_PATHS = frozenset(
+    {"/", "/lich", "/thoi-tiet", "/xo-so", "/gia-vang", "/gia-xang", "/khuyen-mai"}
+)
 _CANONICAL_PARAMS = frozenset(
-    {"thang", "ngay", "q", "am", "nhuan", "noi", "dai", "gio", "viec", "nam", "tinh"}
+    {
+        "thang",
+        "ngay",
+        "q",
+        "am",
+        "nhuan",
+        "noi",
+        "dai",
+        "gio",
+        "viec",
+        "nam",
+        "tinh",
+        "nhom",
+        "nguon",
+    }
 )
 # Health check (Render, UptimeRobot...) chỉ cần mã 200: GET / trả JSON nhẹ cho các client
 # này; mọi client khác (trình duyệt, trình đọc link Facebook/Zalo gửi Accept: */*)
@@ -163,6 +182,7 @@ _NAV = [
             ("/xo-so", "Xổ số", "ticket"),
             ("/gia-vang", "Giá vàng", "gold"),
             ("/gia-xang", "Giá xăng", "fuel"),
+            ("/khuyen-mai", "Khuyến mãi", "tag"),
             ("/tuoi", "Tuổi, sao hạn", "user"),
             ("/tu-vi", "Lá số tử vi", "chart"),
             ("/ky-mon", "Kỳ Môn Độn Giáp", "compass"),
@@ -1491,6 +1511,97 @@ async def gold_page() -> HTMLResponse:
     return _source_down(page) if data is None else page
 
 
+_DEALS_WINDOW = dt.timedelta(days=7)
+_DEALS_LIMIT = 40
+_DEALS_PER_SOURCE = 12
+_DEALS_TIMEOUT_SEC = 8.0
+
+
+def _deal_rows(rows: list[dict], now: dt.datetime) -> list[dict]:
+    from services.deals import format as deal_format
+
+    out = []
+    for r in rows:
+        first_seen = r.get("first_seen")
+        seen = ""
+        if isinstance(first_seen, dt.datetime):
+            seen = f"{first_seen.astimezone(_VN_TZ):%d/%m}"
+        out.append(
+            {
+                "title": r.get("title") or "",
+                "url": r.get("url") or "",
+                "label": deal_format.label(str(r.get("source") or "")),
+                "discount_pct": r.get("discount_pct"),
+                "seen": seen,
+                "group_key": r.get("group_key"),
+            }
+        )
+    return out
+
+
+@router.get("/khuyen-mai", response_class=HTMLResponse)
+async def deals_page(request: Request) -> HTMLResponse:
+    """Kho khuyến mãi (services/deals, gom bằng code) - cùng dữ liệu với /khuyenmai trên
+    chat, xem được không cần đăng nhập. Chỉ đọc DB, không gọi mạng ngoài."""
+    from services.deals import collect as deal_collect
+    from services.deals import rank as deal_rank
+    from services.deals import sources as deal_sources
+
+    params = request.query_params
+    group = params.get("nhom", "")[:20]
+    group = group if group in deal_sources.GROUP_LABELS else ""
+    source = params.get("nguon", "")[:20]
+    source = source if deal_sources.by_key(source) else ""
+    q = " ".join(params.get("q", "")[:60].split())
+    now = dt.datetime.now(_VN_TZ)
+    error, rows, last_collect = "", [], ""
+    try:
+        rows = await asyncio.wait_for(
+            db.deals_list_recent(last_seen_after=now - _DEALS_WINDOW, limit=300), _DEALS_TIMEOUT_SEC
+        )
+        last = await asyncio.wait_for(deal_collect.last_run(), _DEALS_TIMEOUT_SEC)
+        if last is not None:
+            last_collect = f"{last.astimezone(_VN_TZ):%H:%M %d/%m}"
+    except Exception:
+        logging.getLogger(__name__).warning("web: không đọc được kho khuyến mãi.", exc_info=True)
+        error = "Kho khuyến mãi đang không đọc được, thử lại sau ít phút."
+        rows = []
+    if group:
+        rows = [r for r in rows if r.get("group_key") == group]
+    if source:
+        rows = [r for r in rows if r.get("source") == source]
+    if q:
+        rows = [r for r in rows if deal_rank.matches(r, q)]
+    chosen = deal_rank.pick_top(rows, now, _DEALS_LIMIT, per_source=_DEALS_PER_SOURCE)
+    shaped = _deal_rows(chosen, now)
+    blocks = [
+        (label, [r for r in shaped if r["group_key"] == key])
+        for key, label in deal_sources.GROUP_LABELS.items()
+    ]
+    blocks = [(label, items) for label, items in blocks if items]
+    page = _render(
+        "khuyen_mai.html",
+        title=f"Khuyến mãi hot hôm nay {now:%d/%m/%Y}: điện máy, điện thoại, trung tâm thương mại",
+        description=(
+            "Khuyến mãi, voucher đang chạy ở Điện máy Xanh, Thế Giới Di Động, Điện Máy Chợ Lớn, "
+            "Nguyễn Kim, CellphoneS, Hoàng Hà Mobile và trung tâm thương mại TP.HCM (Vincom, "
+            "Lotte Mart, Gigamall, Vạn Hạnh Mall), gom tự động từ trang chính thức."
+        ),
+        active="/khuyen-mai",
+        error=error,
+        blocks=blocks,
+        groups=list(deal_sources.GROUP_LABELS.items()),
+        sources=[(s.key, s.label) for s in deal_sources.SOURCES],
+        nhom=group,
+        nguon=source,
+        q=q,
+        last_collect=last_collect,
+        noindex=bool(q or source),
+    )
+    page.headers["Cache-Control"] = "no-cache"
+    return _source_down(page) if error else page
+
+
 @router.get("/gia-xang", response_class=HTMLResponse)
 async def fuel_page() -> HTMLResponse:
     error, data = "", None
@@ -1888,6 +1999,8 @@ _LLMS_NOTES = {
     "/xo-so": "kết quả xổ số (?dai=mn, mt, mb hoặc mã đài như tay-ninh; &ngay=YYYY-MM-DD)",
     "/gia-vang": "giá vàng trong nước, vàng thế giới quy đổi, tỷ giá Vietcombank",
     "/gia-xang": "giá xăng dầu Petrolimex, PVOIL theo kỳ điều hành",
+    "/khuyen-mai": "khuyến mãi đang chạy ở chuỗi điện máy, điện thoại và trung tâm thương mại "
+    "TP.HCM (?nhom=dien_may|tttm, &nguon=vincom, &q=máy lạnh)",
     "/tuoi": "tuổi theo năm sinh: mệnh, hợp/xung, sao hạn (/tuoi/1990)",
     "/tu-vi": "lập lá số tử vi theo ngày giờ sinh (form POST)",
     "/ky-mon": "bàn Kỳ Môn Độn Giáp theo giờ (?ngay=YYYY-MM-DD&gio=HH:MM)",

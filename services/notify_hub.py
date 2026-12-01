@@ -36,6 +36,10 @@ release                URGENT  Báo chủ bot đã lên bản mới sau deploy
 zalo_signal            URGENT  Tín hiệu mua/bán cổ phiếu từ nhóm Zalo
                                (services/zalo_signals.py) tới Zoom + Zalo chủ bot;
                                giờ yên lặng thì giữ.
+deals                  NORMAL  Bản tin khuyến mãi hằng ngày (services/deals): tin
+                               tổng hợp hẹn giờ như bản tin sáng.
+deals_watch            URGENT  Deal mới khớp từ khoá người dùng theo dõi (/khuyenmai
+                               theo ...); giờ yên lặng thì giữ.
 =====================  ======  =================================================
 
 Không qua hub (gửi như cũ): nhắc việc (trên), câu hỏi cấp quyền người Zalo lạ (kèm
@@ -129,6 +133,8 @@ SOURCES: dict[str, SourceSpec] = {
     "routine": SourceSpec("Tác vụ định kỳ", NORMAL, digest=True),
     "release": SourceSpec("Bản mới đã lên", URGENT),
     "zalo_signal": SourceSpec("Tín hiệu cổ phiếu nhóm Zalo", URGENT),
+    "deals": SourceSpec("Bản tin khuyến mãi", NORMAL, digest=True),
+    "deals_watch": SourceSpec("Khuyến mãi khớp từ khoá theo dõi", URGENT),
 }
 _DIGEST_SOURCES = [name for name, spec in SOURCES.items() if spec.digest]
 

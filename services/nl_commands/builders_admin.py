@@ -102,6 +102,22 @@ _cmd(
     patterns=(r"(?:xem |doc )?diem tin(?: moi(?: nhat)?| hom nay| sang nay)?",),
 )
 
+_cmd(
+    "cmd_tinai",
+    "tinai",
+    "bản tin AI",
+    "he_thong",
+    "Bản tin AI hôm nay từ nguồn gốc (AI News, HF Papers, arXiv, The Batch...).",
+    'args {}. Chỉ khi hỏi tin/bản tin về AI nói chung; hỏi 1 chủ đề cụ thể -> "none".',
+    None,
+    _fixed("/tinai"),
+    roles=reg.STAFF_ROLES,
+    patterns=(
+        r"(?:xem |doc )?(?:ban )?tin ai(?: hom nay| moi(?: nhat)?| sang nay)?(?: co gi)?",
+        r"(?:xem |doc )?(?:ban tin|diem tin|tin tuc) (?:ve )?(?:ai|tri tue nhan tao)(?: hom nay| moi nhat)?",
+    ),
+)
+
 # ── Nhóm Zalo (chủ bot/admin) ──
 _cmd(
     "cmd_nhom",

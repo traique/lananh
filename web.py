@@ -40,7 +40,7 @@ from ai import background_writes
 from ai.timeouts import turn_deadline
 from core import config, database as db, idempotency, memtrim, trace, webhook_inbox
 from diagnose_router9 import main as diagnose_main
-from services import db_maintenance, market_page, morning_news, notify_hub, zalo_signals
+from services import ai_news, db_maintenance, market_page, morning_news, notify_hub, zalo_signals
 from services import action_buttons, channel_dispatch, turn_control, voice_reply
 from services.channel_chat_service import handle_channel_text, split_for_zalo
 from services.concurrency import OWNER_TURN_KEY, assistant_turn, cancel_turn, is_busy
@@ -207,6 +207,7 @@ async def lifespan(_: FastAPI):
         zalo_scheduler.start()
         zalo_signals.start()
         morning_news.start()
+        ai_news.start()
         market_page.start()
         db_maintenance.start()
         # Heap khởi động (module, bảng hằng...) sang thế hệ vĩnh viễn: gc.collect sau
@@ -218,6 +219,7 @@ async def lifespan(_: FastAPI):
         await _safe_shutdown("Zalo scheduler", zalo_scheduler.stop())
         await _safe_shutdown("Zalo signals", zalo_signals.stop())
         await _safe_shutdown("Morning news scheduler", morning_news.stop())
+        await _safe_shutdown("AI news scheduler", ai_news.stop())
         await _safe_shutdown("Market page scheduler", market_page.stop())
         await _safe_shutdown("DB maintenance", db_maintenance.stop())
         await _safe_shutdown("webhook inbox", webhook_inbox.stop())

@@ -26,6 +26,7 @@ from core.repositories import app_devices as _app_devices
 from core.repositories import avatar as _avatar
 from core.repositories import brief as _brief
 from core.repositories import chat_history as _chat_history
+from core.repositories import deals as _deals
 from core.repositories import expenses as _expenses
 from core.repositories import feedback as _feedback
 from core.repositories import meals as _meals
@@ -433,6 +434,13 @@ portfolio_count_alerts_on = _bind(_portfolio.count_alerts_on)
 portfolio_prune_alert_log = _bind(_portfolio.prune_alert_log)
 # (kind, ref_key, ngày) nhật ký thông báo danh mục từ ngày ``since``.
 portfolio_alert_log_since = _bind(_portfolio.alert_log_since)
+
+# ─── Kho khuyến mãi (migrations/034, services/deals) ─────────────────────────
+deals_upsert = _bind(_deals.upsert, idempotent=False)  # trả url_key mới
+deals_list_recent = _bind(_deals.list_recent)
+deals_count_all = _bind(_deals.count_all)
+deals_latest_seen = _bind(_deals.latest_seen)
+
 
 # ─── Hàng đợi thông báo gom (migrations/026, services/notify_hub.py) ────────
 # Xếp tin không retry sau khi mất kết nối: tin không có dedup_key có thể đã được xếp.

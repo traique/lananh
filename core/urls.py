@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
 # 【 】 †: khung trích dẫn của gpt-oss browser_search (【0†tiêu đề†https://...】),
 # không bao giờ nằm nguyên dạng trong URL thật.
@@ -48,6 +48,45 @@ def normalize_url(url: str) -> str:
         return ""
     path = parts.path.rstrip("/") or ""
     return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, parts.query, ""))
+
+
+# Tham số theo dõi bị bỏ khi so trùng link (url_key): utm_* và các tên dưới đây.
+TRACKING_PARAMS = frozenset(
+    {
+        "fbclid",
+        "gclid",
+        "dclid",
+        "msclkid",
+        "igshid",
+        "mc_cid",
+        "mc_eid",
+        "ttclid",
+        "twclid",
+        "zarsrc",
+        "_ga",
+    }
+)
+
+
+def is_tracking_param(name: str) -> bool:
+    name = unquote_plus(name).lower()
+    return name.startswith("utm_") or name in TRACKING_PARAMS
+
+
+def url_key(url: str) -> str:
+    """Khoá so trùng link (bản tin RSS, kho khuyến mãi): cùng 1 bài ở 2 feed (hoặc 2
+    ngày) có thể khác nhau ở tham số theo dõi (utm_*, fbclid, zarsrc...), "www.", "/"
+    cuối, #fragment, http/https. URL không hợp lệ -> chuỗi gốc đã trim."""
+    normalized = normalize_url(url)
+    if not normalized:
+        return url.strip()
+    parts = urlsplit(normalized)
+    query = "&".join(
+        part
+        for part in parts.query.split("&")
+        if part and not is_tracking_param(part.partition("=")[0])
+    )
+    return urlunsplit(("https", parts.netloc.removeprefix("www."), parts.path, query, ""))
 
 
 def extract_urls(text: str) -> list[str]:

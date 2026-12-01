@@ -303,6 +303,13 @@ ENTRIES: tuple[Entry, ...] = (
        "cmd:cmd_bantin + set:set_bantin", ("ban tin sang", "ban tin"),
        tg="daily_data_commands.bantin_cmd", chat="daily",
        menu="Bản tin sáng cá nhân (on|off|giờ|xem)"),
+    _e("khuyenmai", LOOKUP, A, B, "doi_song", "/khuyenmai [từ khoá|nguồn|on|off|giờ|xem]",
+       "Khuyến mãi hot điện máy, điện thoại, trung tâm thương mại; bản tin mỗi sáng",
+       "có khuyến mãi gì hot không", "cmd:cmd_khuyenmai + set:set_khuyenmai",
+       ("khuyen mai", "uu dai", "giam gia", "voucher", "deal", "sale", "dien may xanh",
+        "the gioi di dong", "vincom"),
+       # menu="": danh sách "/" của Telegram đã chạm trần 100 lệnh (setMyCommands).
+       tg="deal_commands.khuyenmai_cmd", chat="khuyenmai"),
     _e("chuy", LOOKUP, A, B, "doi_song", "/chuy", "Có gì cần mình chú ý hôm nay",
        "hôm nay có gì cần anh chú ý", "code:attention", ("can chu y", "can lo", "co gi can"),
        tg="daily_data_commands.chuy_cmd", chat="chuy", menu="Có gì cần anh chú ý hôm nay"),
@@ -570,6 +577,11 @@ ENTRIES: tuple[Entry, ...] = (
        "điểm tin sáng nay có gì", "cmd:cmd_tintuc", ("diem tin", "tin tuc"),
        tg="commands.tintuc_cmd", chat="tintuc", chat_admin=True,
        menu="Đọc Điểm tin mới ngay trong Telegram"),
+    _e("tinai", LOOKUP, S, B, "admin", "/tinai [moi|gui]",
+       "Bản tin AI từ nguồn gốc (AI News, Hugging Face, arXiv, alphaXiv, Artificial Analysis, The Batch)",
+       "tin AI hôm nay có gì", "cmd:cmd_tinai", ("tin ai", "ban tin ai", "tri tue nhan tao"),
+       # menu="": danh sách "/" Telegram đã chạm trần 100 lệnh.
+       tg="commands.tinai_cmd", chat="tinai", chat_admin=True),
     # ── Nhóm Zalo, Facebook ──
     _e("nhomzalo", LOOKUP, S, B, "nhom", "/nhomzalo [từ khoá]",
        "Mọi nhóm Zalo bot đang ở: tên + group ID", nl="suggest",

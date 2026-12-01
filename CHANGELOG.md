@@ -11,6 +11,27 @@ Quy ước:
 - Tăng Y khi có tính năng mới, Z khi chỉ sửa lỗi, X khi thay đổi lớn làm đổi cách dùng cũ.
 - Các bản 0.x được đánh số lại sau, gom theo các PR đã merge (#1 - #46).
 
+## 1.7.0 - 2026-12-01
+
+- Khuyến mãi hot: /khuyenmai xem deal đang có ở Điện máy Xanh, Thế Giới Di Động, Điện Máy
+  Chợ Lớn, Nguyễn Kim, CellphoneS, Hoàng Hà Mobile và các trung tâm thương mại TP.HCM
+  (Vincom, Lotte Mart, Gigamall, Vạn Hạnh Mall).
+- Lọc deal theo từ khoá (/khuyenmai máy lạnh), theo cửa hàng (/khuyenmai vincom) hoặc nhóm
+  (/khuyenmai tttm); hỏi "có khuyến mãi gì hot không" cũng được.
+- Bản tin khuyến mãi mỗi sáng: /khuyenmai on (hoặc /khuyenmai on 8 để chọn giờ), chỉ gửi
+  deal mới so với hôm trước, không có gì mới thì không làm phiền; thành viên Zalo tự bật
+  được. Tin đi qua bộ gom thông báo nên vẫn tôn trọng giờ yên lặng.
+- Dữ liệu gom bằng code từ trang khuyến mãi chính thức của từng chuỗi, không tốn lượt AI;
+  em tự gom lại vài lần trong ngày và báo anh khi một trang đổi cấu trúc hoặc chặn bot.
+- Theo dõi từ khoá: /khuyenmai theo iphone 17 - có deal mới khớp là em báo ngay (giờ yên
+  lặng thì để sáng). /bantin khuyenmai on để mục "Khuyến mãi mới" vào bản tin sáng.
+- Trang web /khuyen-mai trên site xem được kho khuyến mãi, lọc theo nhóm, nơi bán, từ khoá.
+- Bản tin AI 8h30 mỗi sáng tới Zalo + Zoom (như bản tin tin tức): tin chính từ AI News
+  (Latent Space), bài báo đáng đọc trên Hugging Face Papers, arXiv, alphaXiv, phân tích và
+  model mới của Artificial Analysis, số The Batch trong tuần.
+- /tinai đọc bản tin AI ngay tại kênh đang chat, /tinai gui phát ngay tới Zalo + Zoom.
+  LMArena chặn bot nên chưa có trong bản tin.
+
 ## 1.6.0 - 2026-11-27
 
 - Zalo → Facebook: bài xem trước, /fb_nhom, /fb_boloc, /fb_loclai hiện tên nhóm Zalo thay cho

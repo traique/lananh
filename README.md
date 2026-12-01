@@ -62,7 +62,9 @@ Chi tiết từng phần nằm trong `docs/` (chuyển từ README này ra cho d
 
 - **Trợ lý chung và Telegram** - [docs/tro-ly.md](docs/tro-ly.md): trò chuyện, trí nhớ, tra web
   (Tavily rồi web search của provider), bảo vệ quota, chống prompt injection, nhắc việc, ngày nhớ,
-  chi tiêu, dữ liệu đời sống VN, `/bantin`, `/chuy`, giờ yên lặng, việc nền `/viec`, tin thoại,
+  chi tiêu, dữ liệu đời sống VN, `/bantin`, `/khuyenmai` (deal điện máy, TTTM, theo dõi từ
+  khoá, trang `/khuyen-mai`), `/tinai` (bản tin AI 8h30), `/chuy`, giờ yên lặng, việc nền
+  `/viec`, tin thoại,
   ảnh, tài liệu, Kỳ Môn; hỏi tự nhiên thay cho lệnh; danh sách lệnh chính; `/agent`; bản tin sáng.
 - **Zalo, Zoom, Zalo → Facebook Page** - [docs/zalo.md](docs/zalo.md): thiết lập Zalo, nhiều tài
   khoản và phân quyền, `/tongket`, tín hiệu cổ phiếu `/tinhieu`, đăng bài từ nhóm Zalo lên Page
@@ -210,11 +212,13 @@ services/           Logic dùng chung cho mọi kênh: channel_chat_service.run_
                     giờ yên lặng), background_jobs (/viec), routines (/lichtacvu),
                     vn_daily_chat, kymon, voice/vision/document_service,
                     portfolio_* / price_alerts, usage_quota, watchdog, error_digest,
-                    quota_burn, price_search (/gia), usage_stats (/thongke)...
+                    quota_burn, price_search (/gia), usage_stats (/thongke), deals/
+                    (khuyến mãi điện máy + TTTM gom bằng code, /khuyenmai, theo dõi từ
+                    khoá), ai_news (bản tin AI 8h30 từ nguồn gốc, /tinai)...
 stock/              Market data, validation, policy, lịch giao dịch, danh mục và backtest
 assets/             Ý nghĩa soạn sẵn: tu_vi.yaml, than_so_hoc.yaml, ky_mon.yaml; tts_viet_tat.yaml (đọc giọng /noi)
 rag/                Kho kiến thức .md cho lệnh /rag (mỗi heading 1 mẩu kiến thức)
-migrations/         NNN_*.sql (001-033), checksum ghim trong migrations.lock
+migrations/         NNN_*.sql (001-034), checksum ghim trong migrations.lock
 scripts/            backup_drill.py, run_evals.py, train_trend_model.py, run-zalo-gateway.sh,
                     benchmark_memory.py (đo RSS theo kịch bản tải, offline; kịch bản
                     `luot_chat` = 5 lượt chat trọn đường với provider/DB giả;
