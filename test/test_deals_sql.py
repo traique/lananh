@@ -40,13 +40,15 @@ def _row(key: str, title: str, score: int = 10) -> dict:
 
 @pytest.mark.asyncio
 async def test_upsert_giu_first_seen_va_loc_theo_thoi_gian(delivery_db):
-    assert await db.deals_upsert([_row("a", "Nitori giảm 50%"), _row("b", "IVY sale")], T0) == 2
+    assert await db.deals_upsert([_row("a", "Nitori giảm 50%"), _row("b", "IVY sale")], T0) == [
+        "https://vincom.com.vn/promotion/a",
+        "https://vincom.com.vn/promotion/b",
+    ]
     later = T0 + dt.timedelta(hours=6)
     # Gom lại: a còn trên trang (đổi điểm), b không còn, c mới.
-    assert (
-        await db.deals_upsert([_row("a", "Nitori giảm 50% (mới)", 70), _row("c", "Mới")], later)
-        == 1
-    )
+    assert await db.deals_upsert(
+        [_row("a", "Nitori giảm 50% (mới)", 70), _row("c", "Mới")], later
+    ) == ["https://vincom.com.vn/promotion/c"]
     rows = {r["url_key"]: r for r in await db.deals_list_recent(limit=10)}
     assert _ts(rows["https://vincom.com.vn/promotion/a"]["first_seen"]) == T0
     assert _ts(rows["https://vincom.com.vn/promotion/a"]["last_seen"]) == later

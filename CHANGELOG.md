@@ -23,6 +23,14 @@ Quy ước:
   được. Tin đi qua bộ gom thông báo nên vẫn tôn trọng giờ yên lặng.
 - Dữ liệu gom bằng code từ trang khuyến mãi chính thức của từng chuỗi, không tốn lượt AI;
   em tự gom lại vài lần trong ngày và báo anh khi một trang đổi cấu trúc hoặc chặn bot.
+- Theo dõi từ khoá: /khuyenmai theo iphone 17 - có deal mới khớp là em báo ngay (giờ yên
+  lặng thì để sáng). /bantin khuyenmai on để mục "Khuyến mãi mới" vào bản tin sáng.
+- Trang web /khuyen-mai trên site xem được kho khuyến mãi, lọc theo nhóm, nơi bán, từ khoá.
+- Bản tin AI 8h30 mỗi sáng tới Zalo + Zoom (như bản tin tin tức): tin chính từ AI News
+  (Latent Space), bài báo đáng đọc trên Hugging Face Papers, arXiv, alphaXiv, phân tích và
+  model mới của Artificial Analysis, số The Batch trong tuần.
+- /tinai đọc bản tin AI ngay tại kênh đang chat, /tinai gui phát ngay tới Zalo + Zoom.
+  LMArena chặn bot nên chưa có trong bản tin.
 
 ## 1.6.0 - 2026-11-27
 

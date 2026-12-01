@@ -43,6 +43,7 @@ TELEGRAM = {
     "commands.reset_chat_cmd": ("reset",),
     "commands.start_cmd": ("start",),
     "commands.thongke_cmd": ("thongke",),
+    "commands.tinai_cmd": ("tinai",),
     "commands.tintuc_cmd": ("tintuc",),
     "commands.tsh_chitiet_cmd": ("ths_chitiet", "tsh_chitiet",),
     "commands.tsh_cmd": ("tsh",),
@@ -296,6 +297,7 @@ CHAT_ROUTES = {
     "thoitiet": "daily",
     "thongke": "thongke",
     "ths_chitiet": "divination",
+    "tinai": "_ai_news_now",
     "tintuc": "_news_now",
     "tsh": "divination",
     "tsh_chitiet": "divination",
@@ -328,6 +330,7 @@ CHAT_ADMIN_ONLY = frozenset(
         "status",
         "tavily",
         "thongke",
+        "tinai",
         "tintuc",
         "userouter9",
     }
@@ -370,7 +373,7 @@ def test_bang_handler_telegram_khong_doi(telegram_app):
         ref: tuple(sorted(names)) for ref, names in TELEGRAM.items()
     }
     names = [name for group in registered.values() for name in group]
-    assert len(names) == len(set(names)) == 114
+    assert len(names) == len(set(names)) == 115
 
 
 def test_menu_va_mo_ta_lenh_telegram_khong_doi():
@@ -471,6 +474,7 @@ def leaves(monkeypatch):
         monkeypatch.setattr(svc, name, tagged(name))
     monkeypatch.setattr(svc, "_morning_news_now", tagged("_morning_news_now", pair=False))
     monkeypatch.setattr(svc, "_news_now", tagged("_news_now", pair=False))
+    monkeypatch.setattr(svc, "_ai_news_now", tagged("_ai_news_now", pair=False))
     for target, name in (
         (svc.memory_service, "flush_before_reset"),
         (svc.orchestrator, "reset_chat"),

@@ -577,6 +577,11 @@ ENTRIES: tuple[Entry, ...] = (
        "điểm tin sáng nay có gì", "cmd:cmd_tintuc", ("diem tin", "tin tuc"),
        tg="commands.tintuc_cmd", chat="tintuc", chat_admin=True,
        menu="Đọc Điểm tin mới ngay trong Telegram"),
+    _e("tinai", LOOKUP, S, B, "admin", "/tinai [moi|gui]",
+       "Bản tin AI từ nguồn gốc (AI News, Hugging Face, arXiv, alphaXiv, Artificial Analysis, The Batch)",
+       "tin AI hôm nay có gì", "cmd:cmd_tinai", ("tin ai", "ban tin ai", "tri tue nhan tao"),
+       # menu="": danh sách "/" Telegram đã chạm trần 100 lệnh.
+       tg="commands.tinai_cmd", chat="tinai", chat_admin=True),
     # ── Nhóm Zalo, Facebook ──
     _e("nhomzalo", LOOKUP, S, B, "nhom", "/nhomzalo [từ khoá]",
        "Mọi nhóm Zalo bot đang ở: tên + group ID", nl="suggest",

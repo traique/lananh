@@ -31,6 +31,7 @@ VOICE_NAME_PREFIX = "voice_name:"
 # Bản tin khuyến mãi (services/deals): cấu hình JSON và giờ gửi gần nhất (ISO).
 DEALS_PREFIX = "deals:"
 DEALS_SENT_PREFIX = "deals_sent:"
+DEALS_WATCH_PREFIX = "deals_watch:"
 
 
 def weather_home_key(user_id: int) -> str:
@@ -93,6 +94,11 @@ def deals_sent_key(channel: str, user_id: int) -> str:
     return f"{DEALS_SENT_PREFIX}{channel}:{user_id}"
 
 
+def deals_watch_key(channel: str, user_id: int) -> str:
+    """Danh sách từ khoá theo dõi khuyến mãi (JSON) - /khuyenmai theo <từ khoá>."""
+    return f"{DEALS_WATCH_PREFIX}{channel}:{user_id}"
+
+
 def memory_user_keys(user_id: int) -> list[str]:
     """Khoá trí nhớ/hỏi thăm của 1 người (dùng chung cho /zaloxoa và /xoadulieu)."""
     return [
@@ -117,4 +123,5 @@ def zalo_user_keys(user_id: int) -> list[str]:
         voice_name_key(user_id),
         deals_key("zalo", user_id),
         deals_sent_key("zalo", user_id),
+        deals_watch_key("zalo", user_id),
     ]

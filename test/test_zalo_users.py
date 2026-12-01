@@ -239,6 +239,7 @@ async def test_remove_user(patched_db, monkeypatch):
                 # Bản tin khuyến mãi (/khuyenmai on, services/deals).
                 f"deals:zalo:{uid}",
                 f"deals_sent:zalo:{uid}",
+                f"deals_watch:zalo:{uid}",
             ],
         ),
     ) in [(q, a) for q, a in patched_db.data_deletes]

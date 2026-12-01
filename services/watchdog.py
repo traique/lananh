@@ -238,7 +238,7 @@ def daily_job_checks(now: datetime) -> list[JobCheck]:
     """Các job hằng ngày đang được lập lịch trong process này, kèm hạn chót hôm
     nay (giờ chạy + khung chạy bù, đọc từ chính module của job)."""
     import scheduler
-    from services import market_page, morning_news, portfolio_alerts, portfolio_events
+    from services import ai_news, market_page, morning_news, portfolio_alerts, portfolio_events
     from stock import calendar as trading_calendar
 
     today = now.date()
@@ -269,6 +269,17 @@ def daily_job_checks(now: datetime) -> list[JobCheck]:
                 "Bản tin sáng Zalo/Zoom (chưa pair kênh nào hoặc mọi nguồn RSS lỗi cũng tính)",
                 at(config.MORNING_NEWS_HOUR_VN) + timedelta(hours=morning_news.CATCHUP_HOURS),
                 morning_news._LAST_SENT_KEY,
+                iso,
+            )
+        )
+    if config.AI_NEWS_ENABLED and _task_alive(ai_news, "_task"):
+        checks.append(
+            JobCheck(
+                "ai_news",
+                "Bản tin AI Zalo/Zoom (chưa pair kênh nào hoặc mọi nguồn lỗi cũng tính)",
+                at(config.AI_NEWS_HOUR_VN, config.AI_NEWS_MINUTE_VN)
+                + timedelta(hours=ai_news.CATCHUP_HOURS),
+                ai_news._LAST_SENT_KEY,
                 iso,
             )
         )

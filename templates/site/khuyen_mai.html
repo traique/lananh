@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="title-row">
+  <div>
+    <h1>Khuyến mãi hot hôm nay</h1>
+    <p class="sub">Chương trình giảm giá, voucher đang chạy ở các chuỗi điện máy, điện thoại và trung tâm thương mại TP.HCM, gom tự động từ trang chính thức của từng nơi.</p>
+  </div>
+</div>
+{% include "_errors.html" %}
+<form class="filter-row" method="get" action="/khuyen-mai">
+  <label>Nhóm
+    <select name="nhom">
+      <option value=""{% if not nhom %} selected{% endif %}>Tất cả</option>
+      {% for key, label in groups %}<option value="{{ key }}"{% if nhom == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Nơi bán
+    <select name="nguon">
+      <option value=""{% if not nguon %} selected{% endif %}>Tất cả</option>
+      {% for key, label in sources %}<option value="{{ key }}"{% if nguon == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Từ khoá <input type="search" name="q" value="{{ q }}" maxlength="60" placeholder="máy lạnh, iphone, voucher"></label>
+  <button type="submit">Lọc</button>
+</form>
+{% if blocks %}
+{% for group_label, rows in blocks %}
+<section class="sect" aria-labelledby="deals-{{ loop.index }}">
+  <header><h2 id="deals-{{ loop.index }}">{{ group_label }}</h2><span class="meta">{{ rows | length }} chương trình</span></header>
+  <ol class="deal-list">
+    {% for r in rows %}
+    <li>
+      <a href="{{ r.url }}" rel="nofollow noopener" target="_blank">{{ r.title }}</a>
+      <span class="meta">{{ r.label }}{% if r.discount_pct %} · giảm đến {{ r.discount_pct }}%{% endif %}{% if r.seen %} · thấy {{ r.seen }}{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endfor %}
+{% elif not error %}
+<p class="note-line">Chưa có khuyến mãi nào khớp bộ lọc trong 7 ngày qua. Thử bỏ bớt bộ lọc.</p>
+{% endif %}
+<p class="note-line">Nguồn: trang khuyến mãi chính thức của Điện máy Xanh, Thế Giới Di Động, Điện Máy Chợ Lớn, Nguyễn Kim, CellphoneS, Hoàng Hà Mobile, Vincom, Lotte Mart, Gigamall, Vạn Hạnh Mall; gom lại vài lần mỗi ngày, trang không tự viết thêm khuyến mãi. Điều kiện áp dụng xem ở link từng chương trình.{% if last_collect %} Gom lần cuối {{ last_collect }}.{% endif %}</p>
+{% endblock %}

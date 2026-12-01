@@ -11,7 +11,11 @@
   Mốc ``deals_sent:<kênh>:<user_id>`` ghi giờ gửi (ISO) - mỗi người 1 tin/ngày, khung
   gửi bù CATCHUP_HOURS giờ.
 - Vòng nền 15 phút: gom lại khi mốc ``deals:last_collect`` quá DEALS_REFRESH_HOURS giờ
-  (chỉ 6h-23h), rồi gửi cho người tới giờ.
+  (chỉ 6h-23h) - gom xong báo người theo dõi từ khoá (services/deals/watch.py) - rồi
+  gửi cho người tới giờ.
+- Mục "Khuyến mãi mới" trong bản tin sáng cá nhân (/bantin khuyenmai on): đăng ký
+  ``morning_brief.register_section("deals", 60)``; đã lên bản tin sáng thì đánh dấu
+  đã gửi để 9h không gửi lại cùng deal.
 """
 
 from __future__ import annotations
@@ -26,7 +30,7 @@ from zoneinfo import ZoneInfo
 
 from core import config, memtrim, trace
 from core import database as db
-from services import personal_settings, reply_audience
+from services import morning_brief, personal_settings, reply_audience
 from services.deals import collect, rank
 from services.deals import format as fmt
 
@@ -40,6 +44,8 @@ MIN_HOUR, MAX_HOUR = 6, 22
 FIRST_WINDOW = dt.timedelta(hours=48)
 MAX_WINDOW = dt.timedelta(days=7)
 _POLL_SEC = 15 * 60
+BRIEF_ITEMS = 6
+BRIEF_CHARS = 1500
 _LIST_LIMIT = 200
 _FETCH_LIMIT = 300
 _notify_callback: Callable[[int, str], Awaitable[None]] | None = None
@@ -181,19 +187,37 @@ async def build_notice(
     *,
     address_form: str | None = None,
     preview: bool = False,
+    compact: bool = False,
 ) -> str | None:
-    """Tin bản tin khuyến mãi của 1 người; None khi không có deal mới."""
+    """Tin bản tin khuyến mãi của 1 người; None khi không có deal mới. ``compact``: mục
+    trong bản tin sáng (tiêu đề ngắn, ít deal hơn, không chân tin)."""
     since = await _last_sent(channel, user_id)
     rows = await new_deals(since, now)
-    chosen = rank.pick_top(rows, now, config.DEALS_MAX_ITEMS)
+    chosen = rank.pick_top(rows, now, BRIEF_ITEMS if compact else config.DEALS_MAX_ITEMS)
     if not chosen:
         return None
+    if compact:
+        return fmt.render(chosen, now, header="🛍️ Khuyến mãi mới", max_chars=BRIEF_CHARS)
     you, _me = reply_audience.forms(address_form)
     header = f"🛍️ Khuyến mãi hot {now:%d/%m} {you} ơi"
     footer = "Nhắn /khuyenmai <từ khoá> để lọc (vd /khuyenmai máy lạnh), /khuyenmai off để tắt."
     if preview:
         header = f"🛍️ (Xem thử) {header[2:]}"
     return fmt.render(chosen, now, header=header, footer=footer)
+
+
+@morning_brief.register_section("deals", 60, timeout=15)
+async def _brief_section(ctx: morning_brief.BriefContext) -> str | None:
+    """Mục "Khuyến mãi mới" của bản tin sáng cá nhân (/bantin khuyenmai on): cùng mốc "deal
+    mới từ lần gửi trước" với bản tin 9h; đã lên bản tin sáng thì hôm đó không gửi riêng."""
+    if not getattr(ctx.settings, "deals", False):
+        return None
+    text = await build_notice(
+        ctx.channel, ctx.user_id, ctx.now, address_form=ctx.address_form, compact=True
+    )
+    if text and not ctx.preview:
+        await _mark_sent(ctx.channel, ctx.user_id, ctx.now)
+    return text
 
 
 # ─── Gửi ─────────────────────────────────────────────────────────────────────
@@ -216,22 +240,27 @@ async def _already_sent_today(channel: str, user_id: int, now: dt.datetime) -> b
     return last is not None and last.date() == now.date()
 
 
-async def _offer(channel: str, user_id: int, text: str, now: dt.datetime) -> bool:
+async def zalo_users_by_id() -> dict:
+    from channels import zalo_users
+
+    return {u.internal_user_id: u for u in await zalo_users.list_users()}
+
+
+async def send_text(
+    channel: str,
+    user_id: int,
+    text: str,
+    now: dt.datetime,
+    zalo_user,
+    *,
+    source: str = SOURCE,
+    dedup: str | None = None,
+) -> bool:
+    """Gửi 1 tin tới đúng kênh: services/notify_hub trước (nguồn ``source``, ``dedup``
+    chống gửi đôi), hub tắt/không nhận thì đường thẳng. False = chưa gửi được."""
     from services import notify_hub
 
-    return await notify_hub.offer(
-        channel,
-        user_id,
-        text,
-        source=SOURCE,
-        dedup=f"deals:{channel}:{user_id}:{now.date().isoformat()}",
-        now=now,
-    )
-
-
-async def _send(channel: str, user_id: int, text: str, now: dt.datetime, zalo_user) -> bool:
-    """Gửi 1 tin tới đúng kênh (hub trước, đường thẳng sau). False = chưa gửi được."""
-    if await _offer(channel, user_id, text, now):
+    if await notify_hub.offer(channel, user_id, text, source=source, dedup=dedup, now=now):
         return True
     if channel == "telegram":
         if _notify_callback is None:
@@ -256,6 +285,17 @@ async def _send(channel: str, user_id: int, text: str, now: dt.datetime, zalo_us
         await zalo_repository.enqueue_outbox(account_id, zalo_user.external_id, to_plain_text(text))
         return True
     return False
+
+
+async def _send(channel: str, user_id: int, text: str, now: dt.datetime, zalo_user) -> bool:
+    return await send_text(
+        channel,
+        user_id,
+        text,
+        now,
+        zalo_user,
+        dedup=f"deals:{channel}:{user_id}:{now.date().isoformat()}",
+    )
 
 
 async def _deliver(target: Target, now: dt.datetime, zalo_map: dict) -> bool:
@@ -310,9 +350,7 @@ async def run_due(now: dt.datetime | None = None) -> int:
             continue
         try:
             if target.channel == "zalo" and zalo_map is None:
-                from channels import zalo_users
-
-                zalo_map = {u.internal_user_id: u for u in await zalo_users.list_users()}
+                zalo_map = await zalo_users_by_id()
             if await _deliver(target, now, zalo_map or {}):
                 sent += 1
         except asyncio.CancelledError:
@@ -327,16 +365,28 @@ async def run_due(now: dt.datetime | None = None) -> int:
 # ─── Vòng nền ────────────────────────────────────────────────────────────────
 
 
+async def collect_and_notify(now: dt.datetime | None = None) -> collect.CollectResult:
+    """Gom mọi nguồn rồi báo người theo dõi từ khoá về deal mới (services/deals/watch)."""
+    from services.deals import watch
+
+    now = now or dt.datetime.now(VN_TZ)
+    with trace.job("deals_collect"):
+        result = await collect.run(now)
+    try:
+        await watch.notify_new(result.new_rows, now)
+    except Exception:
+        logger.warning("deals: báo từ khoá theo dõi lỗi.", exc_info=True)
+    memtrim.request("gom khuyến mãi")
+    return result
+
+
 async def maybe_collect(now: dt.datetime | None = None) -> collect.CollectResult | None:
     """Gom lại khi tới nhịp DEALS_REFRESH_HOURS (hoặc chưa gom bao giờ)."""
     now = now or dt.datetime.now(VN_TZ)
     last = await collect.last_run()
     if not collect.refresh_due(last, now, config.DEALS_REFRESH_HOURS):
         return None
-    with trace.job("deals_collect"):
-        result = await collect.run(now)
-    memtrim.request("gom khuyến mãi")
-    return result
+    return await collect_and_notify(now)
 
 
 async def tick(now: dt.datetime | None = None) -> int:

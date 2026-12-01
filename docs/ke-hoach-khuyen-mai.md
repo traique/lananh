@@ -26,7 +26,10 @@ liệu sử dụng ở `docs/tro-ly.md` mục "Khuyến mãi".
 
 Khác với kế hoạch ban đầu: không có tầng RSS tin tức công nghệ (tầng B) vì nguồn chính thức
 đã đủ; không có AI chọn deal (chủ bot chọn thuần code); Tavily chỉ là dự phòng khi nguồn lỗi.
-Giai đoạn 3 (theo dõi từ khoá, mục trong bản tin sáng) chưa làm.
+Giai đoạn 3 đã làm (01/12/2026): theo dõi từ khoá `/khuyenmai theo`, mục "Khuyến mãi mới"
+trong bản tin sáng `/bantin khuyenmai on`; thêm trang web `/khuyen-mai` và mọi nguồn thử cả 2
+đường trực tiếp/Jina để IP Render bị chặn một đường vẫn đọc được. Cùng đợt: bản tin AI 8h30
+(`services/ai_news.py`, `docs/tro-ly.md` mục "Bản tin AI").
 
 Việc chủ bot cần làm khi deploy: migration 034 tự chạy; không cần đặt biến mới (đều có mặc
 định); `/khuyenmai` lần đầu sẽ gom ở nền 1-2 phút. Lệnh không có trong danh sách "/" của

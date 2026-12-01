@@ -470,6 +470,17 @@ lời "chay" khi `/tavily off` (hoặc tắt trong `/admin`), khi chưa có
   lotte|gigamall|vanhanh` theo nguồn, `/khuyenmai dienmay|tttm` theo nhóm;
   `/khuyenmai moi` gom lại ngay (chủ bot, admin Zalo). Hỏi tự nhiên "có khuyến mãi gì
   hot không", "điện máy xanh đang giảm gì" đi đường code của `nl_commands`.
+- Theo dõi từ khoá: `/khuyenmai theo iphone 17` (tối đa 10 từ khoá/người, `/khuyenmai theo`
+  xem, `/khuyenmai bo <số|từ khoá>` bỏ). Sau mỗi lượt gom, deal MỚI khớp từ khoá được báo
+  ngay qua `notify_hub` nguồn `deals_watch` (URGENT: giờ yên lặng thì giữ tới sáng), tối
+  đa 5 deal/tin, không báo lại deal đã báo.
+- Mục "Khuyến mãi mới" trong bản tin sáng cá nhân: `/bantin khuyenmai on|off` (mặc định
+  tắt); cùng mốc "deal mới từ lần gửi trước" với bản tin 9h, đã lên bản tin sáng thì hôm
+  đó không gửi riêng nữa.
+- Trang web `/khuyen-mai` (site LCTA, không cần đăng nhập) hiện cùng kho deal, lọc theo
+  nhóm (`?nhom=dien_may|tttm`), nơi bán (`?nguon=vincom`) và từ khoá (`?q=máy lạnh`); chỉ
+  đọc DB, không gọi mạng ngoài. Mọi nguồn đều thử cả 2 đường (trực tiếp và Jina Reader)
+  như `article_reader`, nên IP Render bị chặn ở một đường vẫn đọc được đường kia.
 - Bản tin khuyến mãi hằng ngày: mỗi người tự bật trên kênh của mình `/khuyenmai on`,
   `/khuyenmai on 8` (giờ 6-22, mặc định `DEALS_DEFAULT_HOUR` = 9), `/khuyenmai off`,
   `/khuyenmai xem`. Chỉ gửi deal MỚI từ lần gửi trước (lần đầu: 48 giờ gần nhất), không
@@ -805,7 +816,7 @@ Telegram chỉ còn 18 lệnh hay dùng; mọi lệnh khác vẫn gõ được.
 | `/xoso [mb\|mn\|mt\|tỉnh] [hôm nay\|hôm qua\|dd/mm\|thứ] [số vé]`, `/xoso tinh` | Kết quả xổ số theo miền hoặc từng đài, dò vé bằng code; danh sách đài + lịch quay (`/xoso help`) |
 | `/thoitiet [địa điểm]`, `/thoitiet nha <tỉnh>\|nha\|nha xoa` | Thời tiết; đặt/xem/xoá thành phố riêng của mình |
 | `/bantin [on\|off\|<giờ 4-12>\|tin on\|tin off\|xang on\|xang off\|xem]` | Bản tin sáng cá nhân trên kênh đang dùng (`xang on`: thêm giá xăng) |
-| `/khuyenmai [từ khoá\|nguồn\|dienmay\|tttm\|on\|off\|<giờ 6-22>\|xem\|moi\|nguon]` | Khuyến mãi hot điện máy, điện thoại, trung tâm thương mại TP.HCM gom bằng code (không AI); bản tin deal mới mỗi sáng trên kênh đang dùng |
+| `/khuyenmai [từ khoá\|nguồn\|dienmay\|tttm\|on\|off\|<giờ 6-22>\|xem\|moi\|nguon\|theo <từ khoá>\|bo <số>]` | Khuyến mãi hot điện máy, điện thoại, trung tâm thương mại TP.HCM gom bằng code (không AI); bản tin deal mới mỗi sáng trên kênh đang dùng |
 | `/nhac`, `/nhac <thời gian> <nội dung>`, `/nhac huy <số\|từ khoá>`, `/nhac hoan <số> <30p\|1 tiếng\|sáng mai>` | Xem, đặt (cả nhắc lặp, âm lịch), huỷ, dời nhắc việc |
 | `/ngaynho`, `/ngaynho <tên> <ngày> [âm] [trước N ngày] [lúc 7h] [theo tháng nhuận]`, `/ngaynho xoa <số\|tên>` | Ngày nhớ: giỗ, sinh nhật, kỷ niệm |
 | `/chitieu [kỳ]`, `/chitieu <mô tả> <số tiền>`, `/chitieu ds`, `/chitieu xoa <số>`, `/chitieu_xoa <số>` | Tổng chi theo danh mục (hôm nay, tuần này, tháng trước, tháng M[/YYYY], năm nay...), ghi, xem, xoá khoản chi |
@@ -839,6 +850,7 @@ Telegram chỉ còn 18 lệnh hay dùng; mọi lệnh khác vẫn gõ được.
 | `/rag <câu hỏi>` | Tra cứu kiến thức trong các file `.md` của thư mục `rag/` (tìm theo từ khóa, AI diễn giải kèm nguồn; chỉ admin trên Zalo/Zoom) |
 | `/ragxuly <file>` | Dọn file md OCR trong `rag/` (gộp dòng ngắt, bỏ số trang, AI thêm heading; backup bản gốc vào `rag/_goc/`; chỉ admin trên Zalo/Zoom) |
 | `/bangtinsang` (hoặc `/bantinsang`) | Gửi ngay bản tin RSS buổi sáng tới Zalo + Zoom (chỉ admin; bình thường tự gửi 8h) |
+| `/tinai [moi\|gui]` | Bản tin AI từ nguồn gốc (AI News, Hugging Face Papers, arXiv, alphaXiv, Artificial Analysis, The Batch) tại kênh đang gọi; `gui` phát Zalo + Zoom (chỉ admin; bình thường tự gửi 8h30) |
 | `/userouter9` | Thử lại 9Router provider (không nằm trong menu Telegram - menu tối đa 100 lệnh - nhưng vẫn gõ được) |
 | `/zoompair <jid> [tên]` | Cấp quyền 1 jid Zoom nói chuyện với bot |
 | `/zoomxoa` | Gỡ pairing Zoom hiện tại |
@@ -975,3 +987,33 @@ Lọc tin bằng code trước lượt AI chọn (không tốn thêm lượt AI)
   lập tức, bỏ qua guard "đã gửi hôm nay" - dùng để test mà không cần đợi tới 8h
   sáng hôm sau.
 - Tắt hẳn tính năng: set `MORNING_NEWS_ENABLED=false`.
+
+## Bản tin AI (8h30, `/tinai`)
+
+`services/ai_news.py`: mỗi sáng lúc `AI_NEWS_HOUR_VN:AI_NEWS_MINUTE_VN` (mặc định 8h30, sau
+bản tin RSS 8h) gửi "🤖 BẢN TIN AI" tới Zalo controller + Zoom (cùng 2 đường gửi với bản
+tin RSS; guard `ai_news:last_sent_date`, khung gửi bù 3 giờ, watchdog theo dõi). Đi thẳng
+tới nguồn gốc thay vì bản chuyển tải trên mạng xã hội:
+
+| Nguồn | Cách đọc bằng code | Lấy gì |
+|---|---|---|
+| AI News (smol.ai, nay đăng trên Latent Space) | RSS `latent.space/feed` | bài "[AINews]" mới nhất (bỏ podcast), tóm tắt ngày |
+| Hugging Face Papers | JSON `/api/daily_papers` | 5 bài nhiều upvote nhất (`AI_NEWS_PAPERS`) + tóm tắt |
+| arXiv cs.AI | Atom `export.arxiv.org/api/query` | bài mới nộp |
+| alphaXiv | Jina Reader trang chủ | bài đang được bàn |
+| Artificial Analysis | Jina Reader trang chủ | bài phân tích mới, model vừa được đánh giá |
+| The Batch (Andrew Ng) | Jina Reader | số mới nhất trong tuần |
+
+LMArena (arena.ai) chặn bot kể cả qua Jina nên không có trong bản tin.
+
+- Code tải + bóc từng nguồn (mỗi nguồn 1 hạn chót, lỗi thì bỏ nguồn đó và ghi "Chưa đọc
+  được"), gắn số "bài N" cho bài báo (Hugging Face nhiều upvote trước, alphaXiv, arXiv),
+  rồi MỘT lượt AI viết bản tin tiếng Việt theo 4 phần (tin chính, bài báo đáng đọc, xếp
+  hạng & phân tích, The Batch) từ dữ liệu đã rào (`core.untrusted`). Câu có con số không có
+  trong nguồn bị code bỏ; danh sách 🔗 LINK cuối bài do code ghi từ URL thật.
+- Bản tin hôm nay tổng hợp tối đa 1 lần (1 lượt AI/ngày), `/tinai` trả lại bản đó tại kênh
+  đang gọi (chủ bot, admin Zalo); `/tinai moi` làm lại; `/tinai gui` phát ngay Zalo + Zoom.
+  Hỏi "tin AI hôm nay có gì", "bản tin AI" đi đường code. Lệnh không nằm trong danh sách
+  "/" của Telegram (đã chạm trần 100 lệnh).
+- Nguồn lỗi 3 ngày liền thì báo chủ bot 1 lần (`ai_news:source_health`); tắt bớt nguồn
+  bằng `AI_NEWS_SOURCES=smol,hf,...`; `AI_NEWS_ENABLED=false` tắt lịch gửi (lệnh vẫn dùng).

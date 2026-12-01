@@ -148,6 +148,7 @@ _HELP_ADMIN_ONLY = """Chỉ admin
 /ragxuly <file> — dọn file md OCR trong rag/ ở nền, kết quả báo về Telegram chủ bot
 /bangtinsang (hoặc /bantinsang) — gửi ngay Bản tin sáng tới cả Zalo + Zoom (bình thường tự gửi lúc 8h)
 /tintuc — đọc Điểm tin mới ngay tại đúng kênh đang gọi lệnh
+/tinai [moi|gui] — bản tin AI (smol.ai, Hugging Face, arXiv, alphaXiv, Artificial Analysis, The Batch); gui = phát Zalo + Zoom
 /nhomzalo [từ khoá] — mọi nhóm Zalo bot đang ở: tên, số thành viên, group ID
 /nhom, /themnhom <số|group_id> [tên], /xoanhom <group_id|tên> — nhóm Zalo đang theo dõi
   (số thứ tự lấy từ /nhomzalo; bỏ trống tên thì em đặt theo tên nhóm)
@@ -750,6 +751,18 @@ async def _bangtinsang_cmd(call: CommandCall) -> Reply:
 @_handles("tintuc")
 async def _tintuc_cmd(call: CommandCall) -> Reply:
     return await _news_now(), None
+
+
+async def _ai_news_now(argument: str) -> list[str]:
+    """/tinai: bản tin AI trả về đúng kênh đang gọi (``gui`` mới phát Zalo + Zoom)."""
+    from services import ai_news
+
+    return await ai_news.command(argument)
+
+
+@_handles("tinai")
+async def _tinai_cmd(call: CommandCall) -> Reply:
+    return await _ai_news_now(call.argument), None
 
 
 @_handles("phienban")

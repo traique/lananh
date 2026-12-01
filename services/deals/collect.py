@@ -72,6 +72,7 @@ class CollectResult:
     inserted: int = 0
     failed: dict[str, str] = field(default_factory=dict)  # nguồn -> lỗi ngắn
     via_tavily: list[str] = field(default_factory=list)
+    new_rows: list[dict] = field(default_factory=list)  # deal lần đầu thấy ở lượt này
     seconds: float = 0.0
 
     @property
@@ -87,7 +88,9 @@ def tavily_max_per_day() -> int:
     return env_int("DEALS_TAVILY_MAX_PER_DAY", 4, 0, 100)
 
 
-async def fetch_bytes(url: str, headers: dict[str, str] | None = None) -> bytes:
+async def fetch_bytes(
+    url: str, headers: dict[str, str] | None = None, *, max_bytes: int = _MAX_BYTES
+) -> bytes:
     """Tải body (stream, dừng khi vượt trần byte) qua client HTTP dùng chung."""
     client = http_client.get_client()
     merged = {**_HEADERS, **(headers or {})}
@@ -100,8 +103,8 @@ async def fetch_bytes(url: str, headers: dict[str, str] | None = None) -> bytes:
         size = 0
         async for chunk in response.aiter_bytes():
             size += len(chunk)
-            if size > _MAX_BYTES:
-                raise SourceError(f"phản hồi quá lớn (> {_MAX_BYTES // 1024} KB)")
+            if size > max_bytes:
+                raise SourceError(f"phản hồi quá lớn (> {max_bytes // 1024} KB)")
             chunks.append(chunk)
     body = b"".join(chunks)
     head = body[:4096].decode("utf-8", "replace")
@@ -116,11 +119,13 @@ async def fetch_jina(url: str) -> bytes:
 
 async def _read_source(source: Source) -> tuple[list[Candidate], str]:
     """(ứng viên, cách đọc) của 1 nguồn; raise SourceError khi mọi cách đều lỗi."""
+    # Như services/article_reader: thử cả 2 đường (trực tiếp và Jina Reader) theo thứ tự
+    # hợp với nguồn - IP Render có thể bị chặn ở trang này nhưng không ở trang kia.
     attempts: list[tuple[str, str]] = []
     if source.kind == KIND_RSS:
         attempts.append(("rss", "rss"))
     elif source.kind == KIND_JINA:
-        attempts.append(("jina", "markdown"))
+        attempts.extend([("jina", "markdown"), ("html", "html")])
     else:
         attempts.extend([("html", "html"), ("jina", "markdown")])
     errors: list[str] = []
@@ -302,7 +307,11 @@ async def run(now: dt.datetime | None = None) -> CollectResult:
             if not rows:
                 continue
             try:
-                result.inserted += await db.deals_upsert(rows, now)
+                new_keys = set(await db.deals_upsert(rows, now))
+                result.inserted += len(new_keys)
+                result.new_rows.extend(
+                    {**row, "first_seen": now} for row in rows if row["url_key"] in new_keys
+                )
             except Exception:
                 logger.warning("deals: ghi DB nguồn %s lỗi.", source.key, exc_info=True)
                 result.failed.setdefault(source.key, "ghi DB lỗi")

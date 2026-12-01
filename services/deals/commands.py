@@ -7,6 +7,8 @@
 - ``/khuyenmai on|off|<giờ>|xem``: bản tin khuyến mãi hằng ngày trên kênh đang dùng.
 - ``/khuyenmai moi``: gom lại ngay (chủ bot, admin Zalo); ``/khuyenmai nguon``: tình
   trạng từng nguồn.
+- ``/khuyenmai theo <từ khoá>`` / ``/khuyenmai theo`` / ``/khuyenmai bo <số|từ khoá>``:
+  theo dõi từ khoá, báo ngay khi có deal mới khớp (services/deals/watch.py).
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from core import database as db
 from core.text_normalize import fold
 from core.text_utils import parse_on_off
 from services import reply_audience
-from services.deals import collect, delivery, rank
+from services.deals import collect, delivery, rank, watch
 from services.deals import format as fmt
 from services.deals import sources as src
 
@@ -41,7 +43,7 @@ def _status(settings: delivery.DealSettings, you: str) -> str:
         return (
             f"🛍️ Bản tin khuyến mãi: ĐANG BẬT, gửi {settings.hour}h mỗi ngày (chỉ khi có deal mới).\n"
             f"Lệnh: /khuyenmai off · /khuyenmai 8 (giờ {delivery.MIN_HOUR}-{delivery.MAX_HOUR}h) · "
-            "/khuyenmai xem · /khuyenmai <từ khoá>"
+            "/khuyenmai xem · /khuyenmai <từ khoá> · /khuyenmai theo <từ khoá>"
         )
     return (
         f"🛍️ Bản tin khuyến mãi: đang tắt. /khuyenmai on để {you} nhận deal mới mỗi sáng "
@@ -122,7 +124,7 @@ async def _sources_status(now: dt.datetime) -> str:
 
 
 async def _collect_now(you: str, me: str) -> str:
-    result = await collect.run()
+    result = await delivery.collect_and_notify()
     parts = [
         f"{me.capitalize()} gom xong trong {result.seconds:.0f}s: {len(result.counts)} nguồn, "
         f"{sum(result.counts.values())} deal, {result.inserted} deal mới."
@@ -154,6 +156,15 @@ async def handle(argument: str, user_id: int, channel: str, is_admin: bool) -> s
         return await _collect_now(you, me)
     if arg in {"nguon", "nguon tin", "trang", "status"}:
         return await _sources_status(now)
+    watch_match = re.fullmatch(r"(?:theo|theo doi|watch)(?:\s+(.+))?", arg)
+    if watch_match:
+        keyword = text.split(None, 1)[1] if watch_match.group(1) else ""
+        return await (
+            watch.add(channel, user_id, keyword) if keyword else watch.listing(channel, user_id)
+        )
+    unwatch_match = re.fullmatch(r"(?:bo|bo theo doi|xoa theo doi|unwatch)\s+(.+)", arg)
+    if unwatch_match:
+        return await watch.remove(channel, user_id, text.split(None, 1)[1])
     error = None
     if toggle is not None:
         error = await delivery.set_enabled(channel, user_id, toggle)

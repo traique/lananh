@@ -231,6 +231,13 @@ services:
         value: "9"
       - key: DEALS_MAX_MEMBERS
         value: "20"
+      # Bản tin AI 8h30 (/tinai) tới Zalo controller + Zoom.
+      - key: AI_NEWS_ENABLED
+        value: "true"
+      - key: AI_NEWS_HOUR_VN
+        value: "8"
+      - key: AI_NEWS_MINUTE_VN
+        value: "30"
       # Chi tiêu: "cafe 45k" ghi bằng code (false = chỉ khi nói rõ hoặc /chitieu).
       - key: EXPENSE_CHAT_CAPTURE
         value: "true"

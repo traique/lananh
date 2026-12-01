@@ -54,7 +54,7 @@ class FakeDb:
         return sorted((k, v) for k, v in self.settings.items() if k.startswith(prefix))[:limit]
 
     async def deals_upsert(self, rows, now=None):
-        inserted = 0
+        inserted = []
         for row in rows:
             key = row["url_key"]
             if key in self.deals:
@@ -67,7 +67,7 @@ class FakeDb:
                     "last_seen": now or NOW,
                 }
                 self.next_id += 1
-                inserted += 1
+                inserted.append(key)
         return inserted
 
     async def deals_list_recent(self, *, first_seen_after=None, last_seen_after=None, limit=300):
@@ -414,3 +414,126 @@ def test_moi_nguon_co_item_re_khop_url_mau():
         assert source.item_re.match(sample_urls[source.key]), source.key
     assert src.find_source("dien may xanh").key == "dmx" and src.find_group("mall") == "tttm"
     assert src.find_source("iphone") is None and src.find_group("iphone") is None
+
+
+# ─── Giai đoạn 3: theo dõi từ khoá, mục bản tin sáng ─────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_theo_doi_tu_khoa_them_bo_va_tran(world):
+    from services.deals import watch
+
+    assert "chưa theo dõi" in await deals.handle("theo", OWNER, "telegram", True)
+    text = await deals.handle("theo iPhone 17 Pro", OWNER, "telegram", True)
+    assert "«iPhone 17 Pro»" in text and "1. iPhone 17 Pro" in text
+    assert "đã có trong danh sách" in await deals.handle(
+        "theo iphone 17 pro", OWNER, "telegram", True
+    )
+    assert "dài hơn chút" in await deals.handle("theo a", OWNER, "telegram", True)
+    await deals.handle("theo máy lạnh", OWNER, "telegram", True)
+    assert await watch.get("telegram", OWNER) == ["iPhone 17 Pro", "máy lạnh"]
+    assert "Đã bỏ theo dõi «iPhone 17 Pro»" in await deals.handle("bo 1", OWNER, "telegram", True)
+    assert "Không thấy từ khoá" in await deals.handle("bỏ tủ lạnh", OWNER, "telegram", True)
+    assert "Đã bỏ theo dõi «máy lạnh»" in await deals.handle("bỏ máy lạnh", OWNER, "telegram", True)
+    for i in range(watch.MAX_KEYWORDS):
+        await watch.add("telegram", OWNER, f"từ khoá {i}")
+    assert "Tối đa" in await watch.add("telegram", OWNER, "quá trần")
+    assert watch.parse('["a", 5, " máy  lạnh ", "máy lạnh"]') == ["máy lạnh"]
+
+
+@pytest.mark.asyncio
+async def test_gom_xong_bao_deal_moi_khop_tu_khoa(world, monkeypatch):
+    from services.deals import watch
+
+    await watch.add("telegram", OWNER, "máy lọc nước")
+    await watch.add("telegram", OWNER, "vincom")
+    offers: list[tuple] = []
+
+    async def offer(channel, user_id, text, *, source, dedup=None, now=None, level=None):
+        offers.append((channel, user_id, source, dedup, text))
+        return True
+
+    monkeypatch.setattr(notify_hub, "offer", offer)
+    result = await delivery.collect_and_notify(NOW)
+    assert result.inserted > 0
+    assert len(offers) == 1
+    channel, user_id, source, dedup, text = offers[0]
+    assert (channel, user_id, source) == ("telegram", OWNER, "deals_watch")
+    assert dedup.startswith("deals_watch:telegram:42:")
+    assert text.startswith("🔔 Có khuyến mãi mới khớp từ khoá anh theo dõi (máy lọc nước, vincom)")
+    assert "Máy lọc nước" in text and "Vincom:" in text
+    assert text.count("\n   https://") <= 5
+    assert notify_hub.SOURCES["deals_watch"].level == "urgent"
+    # Gom lại cùng dữ liệu: không có deal mới -> không báo lại.
+    await delivery.collect_and_notify(NOW + dt.timedelta(hours=6))
+    assert len(offers) == 1
+    # Thành viên Zalo theo dõi: cần user đang active, gọi đúng cách xưng hô.
+    from channels import zalo_users
+
+    user = SimpleNamespace(
+        internal_user_id=MEMBER, external_id="zl-5", is_active=True, address_form="chị"
+    )
+
+    async def list_users():
+        return [user]
+
+    monkeypatch.setattr(zalo_users, "list_users", list_users)
+    await watch.add("zalo", MEMBER, "black friday")
+    await db.deals_upsert(
+        [
+            {
+                "source": "gigamall",
+                "group_key": "tttm",
+                "url_key": "https://gigamall.com.vn/vn/khuyen-mai-su-kien/khuyen-mai/bf-2",
+                "url": "https://gigamall.com.vn/vn/khuyen-mai-su-kien/khuyen-mai/bf-2",
+                "title": "Black Friday đợt 2 giảm 70%",
+                "summary": "",
+                "discount_pct": 70,
+                "score": 80,
+                "published_at": None,
+            }
+        ],
+        NOW,
+    )
+    rows = [r for r in world.db.deals.values() if "bf-2" in r["url_key"]]
+    assert await watch.notify_new(rows, NOW) == 1
+    assert offers[-1][0] == "zalo" and "chị theo dõi" in offers[-1][4]
+
+
+@pytest.mark.asyncio
+async def test_muc_khuyen_mai_trong_ban_tin_sang(world):
+    from services import daily_commands, morning_brief
+
+    await collect.run(NOW - dt.timedelta(hours=1))
+    status = await daily_commands.bantin(OWNER, "khuyenmai on", "telegram")
+    assert "khuyến mãi mới" in status
+    settings = await morning_brief.get_settings("telegram", OWNER)
+    assert settings.deals is True
+    ctx = morning_brief.BriefContext(
+        user_id=OWNER, channel="telegram", now=NOW, settings=settings, is_owner=True
+    )
+    section = morning_brief._SECTIONS["deals"]
+    text = await section.build(ctx)
+    assert (
+        text.startswith("🛍️ Khuyến mãi mới") and text.count("\n   https://") <= delivery.BRIEF_ITEMS
+    )
+    assert "/khuyenmai off" not in text
+    # Đã lên bản tin sáng -> bản tin 9h hôm nay không gửi lại.
+    await delivery.set_enabled("telegram", OWNER, True, 9)
+    assert await delivery.run_due(NOW) == 0 and world.telegram == []
+    # Xem thử không đánh dấu; tắt mục thì không hiện.
+    world.db.settings.pop(f"deals_sent:telegram:{OWNER}")
+    preview = morning_brief.BriefContext(
+        user_id=OWNER, channel="telegram", now=NOW, settings=settings, is_owner=True, preview=True
+    )
+    assert (await section.build(preview)) is not None
+    assert f"deals_sent:telegram:{OWNER}" not in world.db.settings
+    assert "khuyến mãi mới" not in await daily_commands.bantin(OWNER, "khuyenmai off", "telegram")
+    off = await morning_brief.get_settings("telegram", OWNER)
+    assert await section.build(replace_settings(ctx, off)) is None
+
+
+def replace_settings(ctx, settings):
+    from dataclasses import replace
+
+    return replace(ctx, settings=settings)

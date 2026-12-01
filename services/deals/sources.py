@@ -3,8 +3,9 @@ bằng code, không AI. Khảo sát 01/12/2026 (xem docs/ke-hoach-khuyen-mai.md 
 
 - ``html``: tải HTML trực tiếp (trình duyệt UA), lấy link + tiêu đề từ thẻ <a>; lỗi thì
   rơi xuống Jina Reader (cùng URL, dạng markdown) - cùng bộ lọc ``item_re``.
-- ``jina``: trang chặn IP máy chủ hoặc render JS (MWG, Sforum, Vạn Hạnh): chỉ đọc qua
-  https://r.jina.ai/ (markdown), như services/web_reader.read_url.
+- ``jina``: trang chặn IP máy chủ hoặc render JS (MWG, Sforum, Vạn Hạnh): đọc qua
+  https://r.jina.ai/ (markdown) trước, Jina lỗi thì vẫn thử trực tiếp - như
+  services/article_reader (IP Render có thể khác IP lúc khảo sát).
 - ``rss``: feed WordPress của chuyên mục khuyến mãi (Hoàng Hà, Lotte Mart).
 
 ``item_re`` khớp URL đã chuẩn hoá của 1 bài khuyến mãi (bỏ link menu, phân trang,

@@ -436,7 +436,7 @@ portfolio_prune_alert_log = _bind(_portfolio.prune_alert_log)
 portfolio_alert_log_since = _bind(_portfolio.alert_log_since)
 
 # ─── Kho khuyến mãi (migrations/034, services/deals) ─────────────────────────
-deals_upsert = _bind(_deals.upsert, idempotent=False)
+deals_upsert = _bind(_deals.upsert, idempotent=False)  # trả url_key mới
 deals_list_recent = _bind(_deals.list_recent)
 deals_count_all = _bind(_deals.count_all)
 deals_latest_seen = _bind(_deals.latest_seen)

@@ -16,14 +16,15 @@ _COLUMNS = (
 )
 
 
-async def upsert(pool: Any, rows: Iterable[dict], now: dt.datetime | None = None) -> int:
+async def upsert(pool: Any, rows: Iterable[dict], now: dt.datetime | None = None) -> list[str]:
     """Ghi các deal vừa gom: link mới thì INSERT (first_seen = now), link đã có thì cập
-    nhật tiêu đề/điểm/last_seen và GIỮ first_seen. Trả số dòng MỚI."""
+    nhật tiêu đề/điểm/last_seen và GIỮ first_seen. Trả url_key các dòng MỚI (theo thứ tự
+    ghi) - services/deals/watch.py báo người theo dõi từ khoá."""
     rows = list(rows)
     if not rows:
-        return 0
+        return []
     stamp = now or dt.datetime.now(dt.timezone.utc)
-    inserted = 0
+    inserted: list[str] = []
     async with pool.acquire() as conn:
         async with conn.transaction():
             for row in rows:
@@ -54,7 +55,7 @@ async def upsert(pool: Any, rows: Iterable[dict], now: dt.datetime | None = None
                     stamp,
                 )
                 if is_new:
-                    inserted += 1
+                    inserted.append(row["url_key"])
     return inserted
 
 
