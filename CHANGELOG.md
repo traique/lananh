@@ -11,6 +11,12 @@ Quy ước:
 - Tăng Y khi có tính năng mới, Z khi chỉ sửa lỗi, X khi thay đổi lớn làm đổi cách dùng cũ.
 - Các bản 0.x được đánh số lại sau, gom theo các PR đã merge (#1 - #46).
 
+## 1.9.0 - 2026-12-02
+
+- Đọc được link X (Twitter): dán link là em gửi nguyên văn cả thread của tác giả, kể cả bài
+  dài và bài được trích dẫn, không cần tài khoản. Bài tiếng Anh thì nhắn "dịch bài này" hoặc
+  "tóm tắt bài này"; gửi link kèm câu hỏi hay dùng /agent cũng đọc được bài X.
+
 ## 1.8.0 - 2026-12-02
 
 - /gia tra được giá ở 1 nơi bán: ghi tên cửa hàng ở đầu hoặc cuối câu, có dấu, không dấu,

@@ -28,6 +28,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 from core import config
+from services import x_reader
 
 logger = logging.getLogger(__name__)
 
@@ -279,7 +280,18 @@ async def read_url(raw_url: str) -> str:
     của các dịch vụ reader/proxy như Jina dù vẫn cho trình duyệt thường
     truy cập bình thường) thì rơi xuống _fetch_direct() - tự fetch HTML rồi
     bóc text bằng BeautifulSoup. Raise WebReaderError nếu URL không hợp lệ/
-    bị chặn, hoặc CẢ 2 cách đều lỗi."""
+    bị chặn, hoặc CẢ 2 cách đều lỗi.
+
+    Link bài X (Twitter) đọc qua services.x_reader (cả thread, bài dài); Jina gặp X thường
+    chỉ thấy tường đăng nhập. x_reader lỗi mạng/định dạng thì vẫn thử Jina như cũ; bài
+    đã xoá/tài khoản khoá thì báo luôn."""
+    if x_reader.is_x_url(raw_url):
+        try:
+            return await x_reader.read_text(raw_url, max_chars=config.WEB_READER_MAX_CHARS)
+        except x_reader.XPostUnavailable as exc:
+            raise WebReaderError(f"Không đọc được bài X ({exc}).") from exc
+        except x_reader.XReaderError as exc:
+            logger.warning("Đọc X '%s' lỗi (%s), thử Jina.", raw_url, exc)
     url = await normalize_public_http_url_async(raw_url)
 
     text = ""

@@ -149,7 +149,9 @@ async def _meal(turn: QuickTurn) -> str | None:
 
 
 async def _article(turn: QuickTurn) -> str | None:
-    return await article_reader.maybe_handle(turn.text)
+    # Gợi ý "dịch bài này" chỉ khi người gửi được chat hỏi nối tiếp về trang vừa đọc.
+    follow_up = chat_context.links_allowed(turn.user_id, turn.is_admin)
+    return await article_reader.maybe_handle(turn.text, follow_up=follow_up)
 
 
 def _remember_article(turn: QuickTurn, reply: QuickReply) -> None:
