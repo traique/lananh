@@ -100,6 +100,16 @@ Tài liệu chính: [README.md](../README.md).
   - Trần mỗi lần đọc: 40 lệnh syndication, 6 trang (1 MB mỗi trang), 25 bài, 25 giây;
     dừng sớm thì ghi "thread có thể còn bài tiếp theo". Không lấy dòng thời gian tài
     khoản, không theo dõi định kỳ, không quét hàng loạt.
+  - Đọc ảnh (`services/x_chat.py`): "đọc ảnh <link X>", "<link X> biểu đồ này nói gì" hoặc
+    nối tiếp "đọc ảnh bài này" ngay sau khi vừa đọc bài X. Tải tối đa `X_IMAGE_MAX` ảnh
+    (mặc định 3) bản medium từ `pbs.twimg.com` (tối đa 3 MB/ảnh), file tạm trong
+    `MEDIA_DIR` xoá ngay sau khi AI đọc (`orchestrator.analyze_image`, provider-chain, hạn
+    chót lượt); chữ của bài vào lời dặn dưới dạng dữ liệu đã rào. Câu trả lời dính biểu đồ
+    giá qua bộ lọc khuyến nghị của `vision_service`. Tắt theo `VISION_QA_ENABLED`.
+  - Lưu kho: "lưu vào kho <link X>" (chỉ chủ bot, cùng quy tắc câu lưu với tài liệu) chép
+    thread thành Markdown vào `rag/tailieu/x-<tác giả>-....md` (dòng "Nguồn: bài X <link>")
+    và đồng bộ GitHub như lưu tài liệu (`document_service.save_markdown_to_kb`); `/rag` tra
+    lại được.
 - `/gia`: tra giá bằng code trước (`services/product_prices.py`): đọc trang tìm kiếm Thế
   Giới Di Động, Điện máy Xanh, CellphoneS, Hoàng Hà Mobile qua Jina Reader (4 trang song
   song, mỗi trang có trần byte/hạn chót), bóc tên, giá niêm yết, giá cũ, % giảm, tình trạng
@@ -1043,6 +1053,12 @@ tới nguồn gốc thay vì bản chuyển tải trên mạng xã hội:
 | The Batch (Andrew Ng) | Jina Reader | số mới nhất trong tuần |
 
 LMArena (arena.ai) chặn bot kể cả qua Jina nên không có trong bản tin.
+
+Bài gốc trên X: bản "[AINews]" dẫn hàng chục bài X; code lấy `AI_NEWS_X_POSTS` link đầu
+(mặc định 3, 0 = tắt), đọc từng bài qua `services/x_reader.fetch_post` (1 bài, không ghép
+thread, 10 giây mỗi bài) và đưa chữ gốc vào dữ liệu đã rào cho AI ("[Bài gốc trên X, @tên
+đăng]"); mục LINK cuối bản tin có thêm dòng "• X @tên: ...". Đọc hỏng cả loạt thì ghi
+"Chưa đọc được: Bài gốc trên X" và báo chủ bot sau 3 ngày như các nguồn khác.
 
 - Code tải + bóc từng nguồn (mỗi nguồn 1 hạn chót, lỗi thì bỏ nguồn đó và ghi "Chưa đọc
   được"), gắn số "bài N" cho bài báo (Hugging Face nhiều upvote trước, alphaXiv, arXiv),

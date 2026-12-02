@@ -16,6 +16,11 @@ The Batch          Jina Reader deeplearning.ai/the-batch       số mới nhất
 
 LMArena (arena.ai) chặn bot kể cả qua Jina: không đọc được bằng code, bỏ.
 
+Bài gốc trên X: bản tóm tắt AI News dẫn hàng chục bài X; code đọc thêm
+``AI_NEWS_X_POSTS`` bài đầu (mặc định 3, 0 = tắt) qua services/x_reader (chỉ 1 bài,
+không ghép thread, có hạn chót riêng) để AI viết từ chữ gốc thay vì câu tóm tắt lại.
+Đọc lỗi cả loạt thì ghi "Chưa đọc được: Bài gốc trên X" và theo dõi như 1 nguồn.
+
 Cách làm (giống bản tin RSS): code tải + bóc từng nguồn (mỗi nguồn 1 hạn chót, lỗi thì
 bỏ nguồn đó), gắn số "bài N" cho bài báo, rồi MỘT lượt AI viết bản tin tiếng Việt từ
 đúng dữ liệu đã rào (core.untrusted); câu có con số không có trong nguồn bị code bỏ
@@ -39,7 +44,7 @@ from zoneinfo import ZoneInfo
 from ai import orchestrator
 from core import alerts, config, memtrim, untrusted
 from core import database as db
-from services import morning_news, web_reader
+from services import morning_news, web_reader, x_reader
 
 logger = logging.getLogger(__name__)
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -65,6 +70,9 @@ _SMOL_CHARS = 1800
 _PAPER_SUMMARY_CHARS = 280
 _MAX_PAPERS = 8
 _MIN_BODY_CHARS = 80
+_X_POST_CHARS = 700
+_X_POST_BUDGET_SEC = 10.0
+_X_STATUS_RE = re.compile(r"https?://(?:www\.)?(?:x|twitter)\.com/[A-Za-z0-9_]{1,15}/status/\d+")
 
 URLS = {
     # AI News (smol.ai) đăng trên Substack Latent Space từ cuối 2026 (news.smol.ai chuyển
@@ -86,6 +94,7 @@ LABELS = {
     "alphaxiv": "alphaXiv",
     "aa": "Artificial Analysis",
     "batch": "The Batch",
+    "x": "Bài gốc trên X",
 }
 _task: asyncio.Task | None = None
 _shared: tuple[str, str] | None = None
@@ -185,11 +194,14 @@ def parse_smol(content: bytes, now: dt.datetime) -> list[AiItem]:
     when, entry = max(dated, key=lambda pair: pair[0])
     if now - when > _SMOL_MAX_AGE:
         raise ValueError(f"bản mới nhất đã {(now - when).days} ngày")
-    summary = _plain(str(entry.get("summary") or entry.get("description") or ""))
+    raw_summary = str(entry.get("summary") or entry.get("description") or "")
+    summary = _plain(raw_summary)
     content_list = entry.get("content") or []
-    if len(summary) < 200 and content_list:
+    raw_content = str(content_list[0].get("value", "")) if content_list else ""
+    if len(summary) < 200 and raw_content:
         # Substack: description chỉ là phụ đề 1 dòng, bài nằm ở content:encoded.
-        summary = _plain(str(content_list[0].get("value", "")))
+        summary = _plain(raw_content)
+    x_links = list(dict.fromkeys(_X_STATUS_RE.findall(raw_content or raw_summary)))
     return [
         AiItem(
             "smol",
@@ -198,6 +210,7 @@ def parse_smol(content: bytes, now: dt.datetime) -> list[AiItem]:
             str(entry.get("link") or "https://news.smol.ai/"),
             summary[:_SMOL_CHARS],
             when,
+            {"x_links": x_links},
         )
     ]
 
@@ -374,6 +387,35 @@ async def collect(now: dt.datetime) -> tuple[list[AiItem], dict[str, str | None]
     return items, errors
 
 
+async def collect_x_posts(items: list[AiItem], limit: int) -> tuple[list[AiItem], str | None]:
+    """Bài gốc trên X mà bản tóm tắt AI News dẫn: (mục đọc được, lỗi nếu không đọc được bài
+    nào). Không có link X thì ([], None) và không tính là nguồn."""
+    links = [url for item in items for url in item.extra.get("x_links", [])][:limit]
+    out: list[AiItem] = []
+    last_error = None
+    for url in links:
+        try:
+            post = await x_reader.fetch_post(url, budget_sec=_X_POST_BUDGET_SEC)
+        except x_reader.XReaderError as exc:
+            last_error = f"{type(exc).__name__}: {exc}"[:200]
+            logger.info("ai_news: không đọc được bài X %s (%s).", url, exc)
+            continue
+        text = _WS_RE.sub(" ", post.body).strip()
+        if not text:
+            continue
+        out.append(
+            AiItem(
+                "x",
+                "xpost",
+                f"@{post.author}",
+                f"https://x.com/{post.author}/status/{post.id}",
+                text[:_X_POST_CHARS],
+                post.created_at,
+            )
+        )
+    return out, (last_error if links and not out else None)
+
+
 async def _track_health(errors: dict[str, str | None], now: dt.datetime) -> None:
     today = now.date()
     try:
@@ -415,7 +457,8 @@ async def _track_health(errors: dict[str, str | None], now: dt.datetime) -> None
 
 _GROUNDING = (
     "Bên dưới là dữ liệu THẬT đọc từ các nguồn AI (bản tóm tắt ngày của AI News, bài báo "
-    "Hugging Face/arXiv/alphaXiv, bài phân tích Artificial Analysis, The Batch). PHẢI tổng "
+    "Hugging Face/arXiv/alphaXiv, bài phân tích Artificial Analysis, The Batch, bài gốc "
+    "trên X mà AI News dẫn). PHẢI tổng "
     "hợp từ đúng dữ liệu đó; không bịa thêm sự kiện, sản phẩm, con số, tên người/công ty "
     "không có trong nguồn. Chỉ dùng con số có trong nguồn (câu có số lạ sẽ bị hệ thống "
     "xoá). Tên model, công ty, bài báo giữ nguyên tiếng Anh như nguồn ghi."
@@ -429,7 +472,8 @@ _STYLE = (
     "📄 BÀI BÁO ĐÁNG ĐỌC\n"
     "📊 XẾP HẠNG & PHÂN TÍCH\n"
     "📚 THE BATCH TUẦN NÀY\n"
-    "- TIN CHÍNH: 3-6 câu từ bản tóm tắt AI News (và bài phân tích nếu có), mỗi câu 1 ý.\n"
+    "- TIN CHÍNH: 3-6 câu từ bản tóm tắt AI News, bài gốc trên X (ghi rõ ai đăng) và bài "
+    "phân tích nếu có, mỗi câu 1 ý.\n"
     '- BÀI BÁO: mỗi bài 1 câu nói nó làm được gì/đáng chú ý vì sao, kết thúc bằng "(bài N)" '
     "đúng số của bài; chọn tối đa 5 bài hay nhất, ưu tiên bài nhiều upvote.\n"
     "- XẾP HẠNG: 1-3 câu về bài phân tích/model vừa được đánh giá (nếu có).\n"
@@ -466,6 +510,8 @@ def build_prompt(items: list[AiItem], papers: list[AiItem], now: dt.datetime) ->
     for item in items:
         if item.kind == "news":
             blocks.append(f"[{LABELS[item.source]}] {item.title}\n{item.summary}".strip())
+        elif item.kind == "xpost":
+            blocks.append(f"[{LABELS[item.source]}, {item.title} đăng] {item.summary}")
     for number, paper in enumerate(papers, 1):
         meta = LABELS[paper.source]
         if paper.extra.get("upvotes"):
@@ -487,6 +533,8 @@ def _links(items: list[AiItem], papers: list[AiItem]) -> str:
     for item in items:
         if item.kind in ("news", "issue") or (item.kind == "rank"):
             lines.append(f"• {LABELS[item.source]}: {item.title}\n   {item.url}")
+        elif item.kind == "xpost":
+            lines.append(f"• X {item.title}: {item.summary[:60].rstrip()}…\n   {item.url}")
     lines.append("💬 Gửi lại link để em đọc nguyên bài ngay trong chat.")
     return "\n".join(lines)
 
@@ -515,6 +563,11 @@ async def build_digest(mode: str = "morning", now: dt.datetime | None = None) ->
     lời bất thường."""
     now = now or dt.datetime.now(VN_TZ)
     items, errors = await collect(now)
+    if config.AI_NEWS_X_POSTS:
+        x_items, x_error = await collect_x_posts(items, config.AI_NEWS_X_POSTS)
+        items.extend(x_items)
+        if x_items or x_error:
+            errors["x"] = x_error
     await _track_health(errors, now)
     if not items:
         logger.warning("ai_news: mọi nguồn đều lỗi, không có gì để tổng hợp.")

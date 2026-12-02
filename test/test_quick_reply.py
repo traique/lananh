@@ -27,6 +27,7 @@ from services import (
     style_approval,
     vn_daily_chat,
     weather_chat,
+    x_chat,
 )
 
 OWNER = 42
@@ -42,6 +43,8 @@ TRIGGERS = {
     "portfolio_natural": "đã mua FPT 100 giá 120",
     "expense": "cafe 45k",
     "meal": "trưa nay anh ăn bún chả",
+    "x_save": "lưu vào kho https://x.com/a/status/1",
+    "x_images": "đọc ảnh https://x.com/a/status/1",
     "article": "https://vnexpress.net/a.html",
     "attention": "hôm nay có gì cần anh chú ý",
     "nl_command": "em làm được gì",
@@ -59,6 +62,7 @@ WRITES = {
     "portfolio_natural",
     "expense",
     "meal",
+    "x_save",
 }
 KINDS = {
     "reminder_shortcut": "reminder",
@@ -66,6 +70,8 @@ KINDS = {
     "portfolio_natural": "portfolio",
     "expense": "expense",
     "meal": "meal",
+    "x_save": "article",
+    "x_images": "vision",
     "article": "article",
     "attention": "daily",
     "nl_command": "command",
@@ -110,6 +116,8 @@ def gates(monkeypatch):
     )
     monkeypatch.setattr(expense_service, "maybe_handle_chat", fake("expense"))
     monkeypatch.setattr(nutrition_service, "maybe_handle_chat", fake("meal"))
+    monkeypatch.setattr(x_chat, "maybe_save", fake("x_save"))
+    monkeypatch.setattr(x_chat, "maybe_read_images", fake("x_images"))
     monkeypatch.setattr(article_reader, "maybe_handle", fake("article"))
     monkeypatch.setattr(
         nl_commands,

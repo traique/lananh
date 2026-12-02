@@ -307,7 +307,7 @@ def _slug(filename: str) -> str:
     return slug[:60].strip("-") or "tai-lieu"
 
 
-def _write_rag_file(filename: str, markdown: str) -> Path:
+def _write_rag_file(filename: str, markdown: str, source: str = "") -> Path:
     from services.rag_service import RAG_DIR
 
     folder = RAG_DIR / RAG_SAVE_SUBDIR
@@ -325,8 +325,9 @@ def _write_rag_file(filename: str, markdown: str) -> Path:
         path = folder / f"{base}-{datetime.now(_VN_TZ):%Y%m%d%H%M%S}.md"
     title = Path(filename).stem or base
     today = datetime.now(_VN_TZ).strftime("%d/%m/%Y")
+    source = source or f"file {filename}"
     path.write_text(
-        f"# {title}\n\n> Nguồn: file {filename}, lưu vào kho ngày {today}.\n\n{markdown}\n",
+        f"# {title}\n\n> Nguồn: {source}, lưu vào kho ngày {today}.\n\n{markdown}\n",
         encoding="utf-8",
     )
     return path
@@ -338,8 +339,6 @@ _SAVED_TEMPLATE = "📚 {Ai} lưu vào kho rồi nè: {path} ({chars} ký tự).
 async def save_to_kb(user_id: int, path: Path, filename: str, kind: str) -> str:
     """Chép tài liệu thành Markdown vào rag/tailieu/ + đồng bộ GitHub. CHỈ chủ bot
     (ALLOWED_USER_ID) - Zalo (id âm) luôn bị từ chối."""
-    from services import rag_clean_service, rag_service
-
     if not config.is_owner_user_id(user_id):
         raise DocumentError("kb_denied")
     truncated = False
@@ -351,10 +350,28 @@ async def save_to_kb(user_id: int, path: Path, filename: str, kind: str) -> str:
         markdown = (getattr(response, "text", None) or "").strip()[:RAG_SAVE_MAX_CHARS]
     else:
         markdown, truncated = await asyncio.to_thread(extract_text, path, kind, RAG_SAVE_MAX_CHARS)
-    markdown = untrusted.sanitize(markdown).strip()
+    if kind == KIND_PDF:
+        note = "\nℹ️ Bản này do AI chép lại từ PDF - tài liệu rất dài có thể thiếu phần cuối."
+    elif truncated:
+        note = f"\n✂️ Tài liệu dài nên chỉ lưu {RAG_SAVE_MAX_CHARS:,} ký tự đầu.".replace(",", ".")
+    else:
+        note = ""
+    return await save_markdown_to_kb(user_id, filename, markdown, note=note)
+
+
+async def save_markdown_to_kb(
+    user_id: int, filename: str, markdown: str, *, source: str = "", note: str = ""
+) -> str:
+    """Ghi Markdown vào rag/tailieu/<tên>.md + đồng bộ GitHub (như /ragxuly), trả câu báo
+    kết quả. CHỈ chủ bot. ``source``: dòng "Nguồn:" (mặc định "file <tên>")."""
+    from services import rag_clean_service, rag_service
+
+    if not config.is_owner_user_id(user_id):
+        raise DocumentError("kb_denied")
+    markdown = untrusted.sanitize(markdown).strip()[:RAG_SAVE_MAX_CHARS]
     if not markdown:
         raise DocumentError("empty")
-    saved = await asyncio.to_thread(_write_rag_file, filename, markdown)
+    saved = await asyncio.to_thread(_write_rag_file, filename, markdown, source)
     rag_service.clear_index_cache()
     content = await asyncio.to_thread(saved.read_text, encoding="utf-8")
     try:
@@ -368,16 +385,12 @@ async def save_to_kb(user_id: int, path: Path, filename: str, kind: str) -> str:
         else "\n⚠️ Chưa đồng bộ GitHub nên file mất khi máy chủ khởi động lại "
         f"({detail}) - cấu hình GITHUB_RAG_TOKEN để giữ lâu dài."
     )
-    if truncated:
-        sync += f"\n✂️ Tài liệu dài nên chỉ lưu {RAG_SAVE_MAX_CHARS:,} ký tự đầu.".replace(",", ".")
-    if kind == KIND_PDF:
-        sync += "\nℹ️ Bản này do AI chép lại từ PDF - tài liệu rất dài có thể thiếu phần cuối."
     return media_text.say(
         _SAVED_TEMPLATE,
         owner=True,
         path=rag_clean_service._display_path(saved),
         chars=f"{len(content):,}".replace(",", "."),
-        sync=sync,
+        sync=sync + note,
     )
 
 

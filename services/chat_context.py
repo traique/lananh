@@ -143,6 +143,12 @@ def _remember_page(user_id: int, url: str, block: str) -> None:
         _pages.popitem(last=False)
 
 
+def recent_page_url(user_id: int) -> str | None:
+    """Link trang người dùng vừa đọc (còn trong cache hỏi nối tiếp), None nếu hết hạn."""
+    cached = _recent_page(user_id)
+    return cached[0] if cached else None
+
+
 def _recent_page(user_id: int) -> tuple[str, str] | None:
     item = _pages.get(user_id)
     if item is None:
