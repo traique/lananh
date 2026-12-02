@@ -23,6 +23,8 @@ import os
 import re
 from dataclasses import dataclass
 
+from services import retail_stores
+
 GROUP_DIEN_MAY = "dien_may"
 GROUP_TTTM = "tttm"
 GROUP_LABELS = {
@@ -183,24 +185,45 @@ def sources_for_label(label: str) -> list[Source]:
     return [s for s in SOURCES if s.label == label]
 
 
-def split_filter(folded: str) -> tuple[Source | None, str | None, str]:
-    """(nguồn, nhóm, từ khoá còn lại) từ chữ đã bỏ dấu: "dmx may lanh" -> (dmx, None,
-    "may lanh"); "tttm voucher" -> (None, tttm, "voucher"); "iphone" -> (None, None, "iphone").
-    Tên nguồn/nhóm phải đứng đầu và là từ trọn vẹn; tên dài được thử trước."""
-    folded = " ".join(folded.split())
-    names: list[tuple[str, Source | None, str | None]] = []
+# Khoá services/retail_stores -> nguồn khuyến mãi: nhận thêm tên viết liền và tên miền
+# ("/khuyenmai samsung dienmayxanh", "/khuyenmai dienmaycholon.com tủ lạnh").
+_STORE_SOURCES = {
+    "dmx": "dmx",
+    "tgdd": "tgdd",
+    "cholon": "cholon",
+    "nguyenkim": "nguyenkim",
+    "cps": "cellphones",
+    "hh": "hoangha",
+}
+
+
+def _filter_names() -> list[tuple[str, tuple[Source | None, str | None]]]:
+    names: list[tuple[str, tuple[Source | None, str | None]]] = []
     for source in SOURCES:
         for alias in (source.key, *source.aliases):
-            names.append((alias, source, None))
+            names.append((alias, (source, None)))
+    for store_key, source_key in _STORE_SOURCES.items():
+        store = retail_stores.by_key(store_key)
+        for alias in store.names if store else ():
+            names.append((alias, (_BY_KEY[source_key], None)))
     for group, aliases in GROUP_ALIASES.items():
         for alias in (group, *aliases):
-            names.append((alias, None, group))
-    for alias, source, group in sorted(names, key=lambda n: -len(n[0])):
-        if folded == alias:
-            return source, group, ""
-        if folded.startswith(alias + " "):
-            return source, group, folded[len(alias) :].strip()
-    return None, None, folded
+            names.append((alias, (None, group)))
+    return names
+
+
+_FILTER_NAMES = _filter_names()
+
+
+def split_filter(text: str) -> tuple[Source | None, str | None, str, str]:
+    """(nguồn, nhóm, từ khoá đã bỏ dấu, từ khoá đúng chữ gõ): "dmx máy lạnh" -> (dmx, None,
+    "may lanh", "máy lạnh"); "samsung dienmayxanh" -> (dmx, None, "samsung", "samsung");
+    "tttm voucher" -> (None, tttm, ...); "iphone" -> (None, None, "iphone", "iphone").
+    Tên nguồn/nhóm đứng ĐẦU hoặc CUỐI, là từ trọn vẹn; tên dài được thử trước; tên ở cuối
+    bỏ luôn từ nối trước nó ("samsung ở dmx")."""
+    hit, rest, rest_folded = retail_stores.split_names(text, _FILTER_NAMES)
+    source, group = hit if hit is not None else (None, None)
+    return source, group, " ".join(rest_folded), " ".join(rest)
 
 
 def find_group(folded: str) -> str | None:

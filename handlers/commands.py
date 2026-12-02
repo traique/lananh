@@ -87,7 +87,7 @@ HELP_TEXT = (
     "/bantin khuyenmai on — thêm deal mới\n"
     "/khuyenmai [từ khoá|nguồn|dienmay|tttm] — sản phẩm đang giảm sâu (giá, % giảm, giá cũ) và "
     "chương trình ở Điện máy Xanh, TGDĐ, Chợ Lớn, Nguyễn Kim, CellphoneS, Hoàng Hà, Vincom, "
-    "Lotte, Gigamall, Vạn Hạnh (vd /khuyenmai samsung, /khuyenmai dmx máy lạnh); "
+    "Lotte, Gigamall, Vạn Hạnh (vd /khuyenmai samsung, /khuyenmai samsung dienmayxanh); "
     "/khuyenmai on|off|<giờ> — bản tin deal mới mỗi sáng; /khuyenmai theo iphone 17 — báo ngay "
     "khi có deal khớp; /khuyenmai theo|bo <số> — xem/bỏ từ khoá; /khuyenmai moi|nguon — gom lại, "
     "tình trạng nguồn; trang web /khuyen-mai\n"
@@ -119,7 +119,8 @@ HELP_TEXT = (
     "*Chat và tiện ích*\n"
     "/prompt <mô tả> — viết prompt tạo ảnh từ mô tả cơ bản\n"
     "/anh <mô tả> — tạo ảnh thật (Agnes AI); /anh on|off — bật/tắt\n"
-    "/gia <sản phẩm> — tìm và so sánh giá sản phẩm\n"
+    "/gia <sản phẩm> [nơi bán] — tìm và so sánh giá; ghi nơi bán để tra riêng 1 chỗ "
+    "(vd /gia samsung s26 fe dienmaycholon, /gia tgdd iphone 17)\n"
     "/dich [ja>vi|vi>ja] <nội dung> — dịch chat công việc Nhật-Việt\n"
     "/reset — xoá ngữ cảnh chat\n"
     '/history — xem 10 lượt gần nhất; hỏi "hôm trước em nói gì về ..." để em tìm lại '
@@ -308,7 +309,8 @@ async def price_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     product_name = common.extract_arg(context)
     if not product_name:
         await update.message.reply_text(
-            "Anh nhập tên sản phẩm muốn tìm giá nhé. Ví dụ: /gia iPhone 16 Pro"
+            "Anh nhập tên sản phẩm muốn tìm giá nhé. Ví dụ: /gia iPhone 16 Pro, "
+            "hoặc ghi nơi bán: /gia samsung s26 fe dienmaycholon"
         )
         return
 

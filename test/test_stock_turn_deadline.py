@@ -309,7 +309,7 @@ async def test_search_price_co_han_chot_rieng_cho_ca_luot(monkeypatch, short_dea
 
     from services import product_prices
 
-    async def no_direct(query):
+    async def no_direct(query, only=None):
         return None  # đường code (trang cửa hàng) không ra món nào -> đường web + AI
 
     monkeypatch.setattr(product_prices, "lookup", no_direct)

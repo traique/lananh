@@ -384,6 +384,13 @@ async def test_lenh_khuyenmai_tra_cuu_loc_va_cai_dat(world):
     samsung = await deals.handle("samsung", OWNER, "telegram", True)
     assert "Samsung Galaxy A27 5G 8GB/128GB: 5.990.000đ (-29%" in samsung
     assert "Samsung Inverter 382 lít" in samsung
+    # Nơi bán đứng cuối, viết liền hoặc có từ nối: chỉ deal của nơi đó, tiêu đề đúng chữ gõ.
+    samsung_dmx = await deals.handle("samsung dienmayxanh", OWNER, "telegram", True)
+    assert 'Khuyến mãi có "samsung" ở Điện máy Xanh' in samsung_dmx
+    assert "Samsung Inverter 382 lít" in samsung_dmx and "Galaxy A27" not in samsung_dmx
+    samsung_tgdd = await deals.handle("Samsung ở thế giới di động", OWNER, "telegram", True)
+    assert 'Khuyến mãi có "Samsung" ở Thế Giới Di Động' in samsung_tgdd
+    assert "Galaxy A27" in samsung_tgdd and "Samsung Inverter" not in samsung_tgdd
     tgdd = await deals.handle("tgdd", OWNER, "telegram", True)
     assert (
         "OPPO A6x" in tgdd and "Giảm ngay 2 triệu khi mua iPhone 18 Pro" in tgdd

@@ -2,6 +2,10 @@
 tim_gia của /agent: đọc thẳng trang tìm kiếm các cửa hàng bằng code
 (services/product_prices, như kho khuyến mãi), không ra thì tìm web (Tavily ->
 grounded fallback); cache ngắn hạn theo tên sản phẩm và kiểm tra link chết.
+
+Ghi nơi bán ở đầu/cuối câu (services/retail_stores) thì chỉ tra nơi đó:
+"/gia samsung s26 fe dienmaycholon". Nơi có đường code (TGDĐ, ĐMX, CellphoneS, Hoàng Hà)
+tra thẳng trang tìm kiếm; nơi khác tra web giới hạn trong tên miền của nơi đó.
 """
 
 import asyncio
@@ -15,7 +19,7 @@ import httpx
 
 from ai import orchestrator, tavily_client
 from ai.timeouts import TurnTimeoutError, turn_deadline
-from services import http_client, web_search
+from services import http_client, retail_stores, web_search
 from services.public_http import public_status
 
 logger = logging.getLogger(__name__)
@@ -197,6 +201,52 @@ KẾT QUẢ TÌM KIẾM (Tavily):
 {search_results}"""
 
 
+_STORE_FORMAT = """Trình bày theo ĐÚNG định dạng list (KHÔNG dùng bảng markdown vì Telegram không hiển thị được bảng):
+
+**{product_name}** — giá ở {store}
+
+🏨 **[Tên đầy đủ phiên bản/dung lượng]** — **[Giá]đ**
+[Giá cũ, khuyến mãi, tình trạng hàng ngắn gọn nếu có]. [Xem sản phẩm]([Link trực tiếp đến sản phẩm trên {domain}])
+
+(lặp lại 1 khối như trên cho mỗi phiên bản khớp, tối đa 5 khối, rẻ trước)
+
+*(Lưu ý nhỏ: Giá này em tra online ngay lúc này, có thể thay đổi tùy chi nhánh hoặc flash sale anh nhé).*
+
+QUAN TRỌNG VỀ LINK: mỗi link BẮT BUỘC viết đúng cú pháp markdown [Chữ hiển thị](https://url-that-page), không được dán URL trần."""
+
+# Người dùng ghi nơi bán ("/gia samsung s26 fe dienmaycholon") mà cửa hàng đó không có
+# đường tra bằng code: Tavily giới hạn trong tên miền cửa hàng, chỉ lấy giá của nơi đó.
+PRICE_STORE_SYSTEM_FROM_RESULTS = (
+    """Bạn là trợ lý Lan Anh. Dưới đây là kết quả tìm kiếm web THẬT (qua Tavily) trên trang {store} ({domain}) cho sản phẩm "{product_name}".
+
+YÊU CẦU QUAN TRỌNG:
+1. CHỈ dùng thông tin có trong KẾT QUẢ TÌM KIẾM bên dưới và CHỈ lấy giá bán ở {store}. TUYỆT ĐỐI KHÔNG dùng trí nhớ, không tự bịa giá, không ước lượng, không lấy giá cửa hàng khác.
+2. So khớp CHÍNH XÁC sản phẩm, phiên bản/dung lượng. Bỏ phụ kiện và máy cũ trừ khi tên sản phẩm hỏi tới.
+3. BẮT BUỘC trích đúng URL trang sản phẩm trên {domain} có trong kết quả tìm kiếm.
+4. Không có dòng nào đủ dữ liệu giá thì nói thẳng: chưa tra được giá "{product_name}" ở {store}.
+
+"""
+    + _STORE_FORMAT
+    + """
+
+KẾT QUẢ TÌM KIẾM (Tavily):
+{search_results}"""
+)
+
+PRICE_STORE_SYSTEM = (
+    """Bạn là trợ lý Lan Anh. Nhiệm vụ: dùng công cụ tìm kiếm web để tìm giá cập nhật mới nhất của sản phẩm "{product_name}" tại {store} (trang {domain}).
+
+YÊU CẦU QUAN TRỌNG:
+1. BẮT BUỘC dùng công cụ tìm kiếm web TRƯỚC (tìm trên trang {domain}, vd "site:{domain} {product_name}"), không trả lời từ trí nhớ - kiến thức sẵn có có thể đã lỗi thời.
+2. CHỈ lấy giá bán ở {store}, không lấy giá cửa hàng khác. So khớp CHÍNH XÁC phiên bản/dung lượng.
+3. BẮT BUỘC kèm URL gốc của trang sản phẩm trên {domain}.
+4. Không tìm thấy thì nói thẳng: chưa tra được giá "{product_name}" ở {store}. Không tự bịa giá.
+
+"""
+    + _STORE_FORMAT
+)
+
+
 # Tavily yếu/lỗi -> Groq browser_search trước, rồi Google Search grounding.
 # Không dùng OpenRouter ở nhánh /gia vì không có đảm bảo tool search thật.
 _PRICE_FALLBACK_PROVIDERS = ["groq", "api1", "api2"]
@@ -224,31 +274,56 @@ async def search_price(product_name: str) -> tuple[str, bool]:
 
 
 async def _search_price(product_name: str) -> tuple[str, bool]:
+    from services import product_prices
+
+    store, product = retail_stores.split_store(product_name)
+    if store is not None and not product:
+        example = store.domain.split(".", 1)[0]
+        return (
+            f"Anh cho em tên sản phẩm cần tra giá ở {store.label} nha, "
+            f"ví dụ: /gia samsung galaxy s26 {example}",
+            False,
+        )
+    if store is None:
+        product = product_name
     # Đường code trước (services/product_prices): đọc trang tìm kiếm TGDĐ, DMX, CellphoneS,
     # Hoàng Hà, bóc giá từng món - không AI. Không cửa hàng nào có món khớp mới tra web + AI.
-    try:
-        from services import product_prices
-
-        direct = await product_prices.lookup(product_name)
-    except TurnTimeoutError:
-        raise
-    except Exception:
-        logger.warning(
-            "Tra giá bằng code lỗi cho %r, chuyển Tavily/AI.", product_name, exc_info=True
-        )
-        direct = None
+    direct = None
+    if store is None or product_prices.supports(store.key):
+        try:
+            direct = await product_prices.lookup(product, only=store.key if store else None)
+        except TurnTimeoutError:
+            raise
+        except Exception:
+            logger.warning(
+                "Tra giá bằng code lỗi cho %r, chuyển Tavily/AI.", product_name, exc_info=True
+            )
     if direct:
         return direct, False
 
     search_results: str | None = None
     try:
-        tavily_response = await tavily_client.search_results(
-            f"giá {product_name} chính hãng Việt Nam mua ở đâu",
-            max_results=12,
-            search_depth="advanced",
-            max_results_per_domain=2,
-        )
-        if web_search.is_tavily_quality_sufficient(tavily_response, min_results=3, min_domains=3):
+        if store is not None:
+            tavily_response = await tavily_client.search_results(
+                f"giá {product} {store.label}",
+                max_results=8,
+                search_depth="advanced",
+                include_domains=[store.domain],
+            )
+            enough = web_search.is_tavily_quality_sufficient(
+                tavily_response, min_results=1, min_domains=1
+            )
+        else:
+            tavily_response = await tavily_client.search_results(
+                f"giá {product_name} chính hãng Việt Nam mua ở đâu",
+                max_results=12,
+                search_depth="advanced",
+                max_results_per_domain=2,
+            )
+            enough = web_search.is_tavily_quality_sufficient(
+                tavily_response, min_results=3, min_domains=3
+            )
+        if enough:
             search_results = tavily_client.format_search_results(tavily_response)
         else:
             logger.info(
@@ -266,9 +341,17 @@ async def _search_price(product_name: str) -> tuple[str, bool]:
 
     if search_results:
         try:
-            instruction = PRICE_SEARCH_SYSTEM_FROM_RESULTS.format(
-                product_name=product_name, search_results=search_results
-            )
+            if store is not None:
+                instruction = PRICE_STORE_SYSTEM_FROM_RESULTS.format(
+                    product_name=product,
+                    store=store.label,
+                    domain=store.domain,
+                    search_results=search_results,
+                )
+            else:
+                instruction = PRICE_SEARCH_SYSTEM_FROM_RESULTS.format(
+                    product_name=product_name, search_results=search_results
+                )
             response = await orchestrator.ask(instruction)
             result_text = (response.text or "").strip()
             if result_text:
@@ -283,7 +366,12 @@ async def _search_price(product_name: str) -> tuple[str, bool]:
                 product_name,
             )
 
-    instruction = PRICE_SEARCH_SYSTEM.format(product_name=product_name)
+    if store is not None:
+        instruction = PRICE_STORE_SYSTEM.format(
+            product_name=product, store=store.label, domain=store.domain
+        )
+    else:
+        instruction = PRICE_SEARCH_SYSTEM.format(product_name=product_name)
     response = await orchestrator.ask(
         instruction,
         enable_search=True,

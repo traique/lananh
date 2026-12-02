@@ -125,3 +125,101 @@ async def test_gia_di_duong_code_truoc_khong_ra_moi_tavily(monkeypatch):
     # Không món nào khớp -> đường cũ (Tavily lỗi -> AI tự tra web).
     text, _ = await price_search.search_price("máy giặt LG 10kg")
     assert text == "AI trả lời" and calls["tavily"] == 1 and calls["ai"] == 1
+
+
+def test_tach_noi_ban_dau_hoac_cuoi_cau():
+    from services import retail_stores as rs
+
+    cases = {
+        "samsung s26 fe dienmaycholon": ("cholon", "samsung s26 fe"),
+        "tgdd iPhone 17": ("tgdd", "iPhone 17"),
+        "iPhone 17 ở thế giới di động": ("tgdd", "iPhone 17"),
+        "Máy lạnh Daikin Điện Máy Xanh": ("dmx", "Máy lạnh Daikin"),
+        "tivi tại dienmayxanh.com": ("dmx", "tivi"),
+        "laptop fpt shop": ("fpt", "laptop"),
+        "dienmaycholon": ("cholon", ""),
+        "samsung galaxy a56": (None, "samsung galaxy a56"),
+        "xanh lá": (None, "xanh lá"),  # chỉ khớp tên trọn vẹn
+    }
+    for text, (key, rest) in cases.items():
+        store, product = rs.split_store(text)
+        assert ((store.key if store else None), product) == (key, rest), text
+
+
+@pytest.mark.asyncio
+async def test_gia_o_mot_cua_hang_co_duong_code_chi_doc_trang_do(monkeypatch):
+    from ai import orchestrator, tavily_client
+
+    fetched = []
+
+    async def fetch_jina(url):
+        fetched.append(url)
+        return samples.DMX_SEARCH_MD.encode()
+
+    async def no_web(*a, **k):
+        raise AssertionError("không nên tra web khi trang cửa hàng đã có giá")
+
+    monkeypatch.setattr(pp, "fetch_jina", fetch_jina)
+    monkeypatch.setattr(tavily_client, "search_results", no_web)
+    monkeypatch.setattr(orchestrator, "ask", no_web)
+    text, used_fallback = await price_search.search_price("samsung galaxy a56 dienmayxanh")
+    assert [u.split("?", 1)[0] for u in fetched] == ["https://www.dienmayxanh.com/tim-kiem"]
+    assert "key=samsung%20galaxy%20a56" in fetched[0]  # tên nơi bán không lọt vào từ khoá
+    assert text.startswith('💰 Giá "samsung galaxy a56" ở Điện máy Xanh')
+    assert "Điện máy Xanh — 9.190.000đ" in text and "Rẻ nhất:" not in text
+    assert "Thế Giới Di Động" not in text and not used_fallback
+
+
+@pytest.mark.asyncio
+async def test_gia_o_cua_hang_chua_co_duong_code_tra_web_trong_ten_mien(monkeypatch):
+    from ai import orchestrator, tavily_client
+    from services import web_search
+
+    async def fetch_jina(url):
+        raise AssertionError("Chợ Lớn chưa có đường code, không đọc trang cửa hàng khác")
+
+    tavily_calls = []
+    asks = []
+    results = {"ok": True}
+
+    async def tavily(query, **kwargs):
+        tavily_calls.append((query, kwargs))
+        return SimpleNamespace(results=(), unique_domains=set())
+
+    async def ask(instruction, **kwargs):
+        asks.append((instruction, kwargs))
+        return SimpleNamespace(text="Giá ở Chợ Lớn", used_fallback=False)
+
+    monkeypatch.setattr(pp, "fetch_jina", fetch_jina)
+    monkeypatch.setattr(tavily_client, "search_results", tavily)
+    monkeypatch.setattr(tavily_client, "format_search_results", lambda r: "KẾT QUẢ MẪU")
+    monkeypatch.setattr(web_search, "is_tavily_quality_sufficient", lambda r, **k: results["ok"])
+    monkeypatch.setattr(orchestrator, "ask", ask)
+
+    text, _ = await price_search.search_price("samsung s26 fe dienmaycholon")
+    assert text == "Giá ở Chợ Lớn"
+    query, kwargs = tavily_calls[0]
+    assert query == "giá samsung s26 fe Điện Máy Chợ Lớn"
+    assert kwargs["include_domains"] == ["dienmaycholon.com"]
+    instruction, ask_kwargs = asks[0]
+    assert "Điện Máy Chợ Lớn (dienmaycholon.com)" in instruction and "KẾT QUẢ MẪU" in instruction
+    assert '"samsung s26 fe"' in instruction and 'dienmaycholon"' not in instruction
+    assert not ask_kwargs.get("enable_search")
+
+    # Tavily không có kết quả trên trang đó -> AI tự tra web, vẫn chỉ trong tên miền đó.
+    results["ok"] = False
+    await price_search.search_price("tủ lạnh LG ở chợ lớn")
+    instruction, ask_kwargs = asks[-1]
+    assert "site:dienmaycholon.com" in instruction and '"tủ lạnh LG"' in instruction
+    assert ask_kwargs["enable_search"] and ask_kwargs["require_real_search"]
+
+
+@pytest.mark.asyncio
+async def test_gia_chi_ghi_noi_ban_thi_hoi_ten_san_pham(monkeypatch):
+    async def boom(*a, **k):
+        raise AssertionError("không tra gì khi thiếu tên sản phẩm")
+
+    monkeypatch.setattr(pp, "fetch_jina", boom)
+    text, _ = await price_search.search_price("dienmaycholon")
+    assert "tên sản phẩm cần tra giá ở Điện Máy Chợ Lớn" in text
+    assert "/gia samsung galaxy s26 dienmaycholon" in text

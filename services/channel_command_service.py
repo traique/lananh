@@ -78,7 +78,7 @@ _HELP_COMMON = """Lịch, thần số học, tử vi, bát tự, kỳ môn, phon
   /bantin xang on|off — thêm giá xăng dầu; /bantin khuyenmai on|off — thêm deal mới
 /khuyenmai [từ khoá|nguồn|dienmay|tttm] — sản phẩm đang giảm sâu (giá, % giảm, giá cũ) và chương trình ở
   Điện máy Xanh, TGDĐ, Chợ Lớn, Nguyễn Kim, CellphoneS, Hoàng Hà, Vincom, Lotte, Gigamall, Vạn Hạnh
-  (vd /khuyenmai samsung, /khuyenmai dmx máy lạnh); /khuyenmai on|off|<giờ> — bản tin deal mới mỗi sáng;
+  (vd /khuyenmai samsung, /khuyenmai samsung dienmayxanh); /khuyenmai on|off|<giờ> — bản tin deal mới mỗi sáng;
   /khuyenmai theo iphone 17 — báo ngay khi có deal khớp; /khuyenmai theo|bo <số> — xem/bỏ từ khoá
 /chuy — có gì cần mình chú ý: nhắc việc hôm nay, ngày nhớ, cảnh báo danh mục, hỏi thăm đang chờ
   (hoặc hỏi "hôm nay có gì cần lo")
@@ -112,7 +112,7 @@ Chat và tiện ích
 /noi on|off|auto — trả lời kèm tin thoại (auto: chỉ khi mình vừa gửi tin thoại; Zoom: kèm link nghe)
 /noi giong <tên> — đổi giọng đọc (/noi giong: xem gợi ý)
 📄 Gửi file PDF, TXT, Word (.docx) — tóm tắt hoặc trả lời câu hỏi kèm theo
-/gia <sản phẩm> — tìm và so sánh giá
+/gia <sản phẩm> [nơi bán] — tìm và so sánh giá (vd /gia samsung s26 fe dienmaycholon)
 /dich [ja>vi|vi>ja] <nội dung> — dịch chat công việc Nhật-Việt
 /reset — xoá ngữ cảnh chat
 /history — xem 10 lượt gần nhất; hỏi "hôm trước em nói gì về ..." để tìm lại trong lịch sử chat
@@ -292,7 +292,10 @@ async def _prompt(
 
 async def _price(user_id: int, product: str, channel: str = "zalo") -> tuple[list[str], str | None]:
     if not product:
-        return ["Cú pháp: /gia <tên sản phẩm>, ví dụ /gia iPhone 16 Pro"], None
+        return [
+            "Cú pháp: /gia <tên sản phẩm> [nơi bán], ví dụ /gia iPhone 16 Pro hoặc "
+            "/gia samsung s26 fe dienmaycholon"
+        ], None
     cached = price_search.get_cached_price(product)
     if cached:
         return [cached], None
