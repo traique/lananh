@@ -11,7 +11,7 @@ Quy ước:
 - Tăng Y khi có tính năng mới, Z khi chỉ sửa lỗi, X khi thay đổi lớn làm đổi cách dùng cũ.
 - Các bản 0.x được đánh số lại sau, gom theo các PR đã merge (#1 - #46).
 
-## 1.9.0 - 2026-12-02
+## 1.10.0 - 2026-12-02
 
 - Nhắn "đọc ảnh <link X>" (hoặc "đọc ảnh bài này" ngay sau khi em vừa đọc bài X): em đọc chữ
   và số liệu trong tối đa 3 ảnh của bài, hợp với ảnh bảng điểm, biểu đồ hay đăng trên X.
@@ -19,6 +19,12 @@ Quy ước:
   là tra lại được.
 - Bản tin AI (/tinai) đọc thêm bài gốc trên X mà AI News nhắc tới, viết từ chữ gốc của người
   đăng và có link từng bài ở cuối.
+
+## 1.9.0 - 2026-12-02
+
+- Đọc được link X (Twitter): dán link là em gửi nguyên văn cả thread của tác giả, kể cả bài
+  dài và bài được trích dẫn, không cần tài khoản. Bài tiếng Anh thì nhắn "dịch bài này" hoặc
+  "tóm tắt bài này"; gửi link kèm câu hỏi hay dùng /agent cũng đọc được bài X.
 
 ## 1.8.0 - 2026-12-02
 
@@ -30,9 +36,6 @@ Quy ước:
   Phong Vũ: em tra web chỉ trong trang của cửa hàng đó.
 - /khuyenmai: tên nơi bán đặt ở cuối câu cũng được, nhận cả tên viết liền và tên miền
   (/khuyenmai samsung dienmayxanh, /khuyenmai tủ lạnh ở chợ lớn).
-- Đọc được link X (Twitter): dán link là em gửi nguyên văn cả thread của tác giả, kể cả bài
-  dài và bài được trích dẫn, không cần tài khoản. Bài tiếng Anh thì nhắn "dịch bài này" hoặc
-  "tóm tắt bài này"; gửi link kèm câu hỏi hay dùng /agent cũng đọc được bài X.
 
 ## 1.7.2 - 2026-12-02
 
