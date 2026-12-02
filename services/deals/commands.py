@@ -4,7 +4,8 @@
   giảm sâu (tên, giá sau giảm, % giảm, giá cũ) trước, chương trình đang chạy sau.
 - ``/khuyenmai <từ khoá>``: lọc theo tiêu đề (máy lạnh, iphone, vincom...).
 - ``/khuyenmai <nguồn|nhóm>``: dmx, tgdd, cholon, nguyenkim, cellphones, hoangha, vincom,
-  lotte, gigamall, vanhanh; nhóm "dienmay" | "tttm".
+  lotte, gigamall, vanhanh; nhóm "dienmay" | "tttm". Gộp với từ khoá, nơi bán ở đầu hoặc
+  cuối: "dmx máy lạnh", "samsung dienmayxanh" (tên viết liền, tên miền đều được).
 - ``/khuyenmai on|off|<giờ>|xem``: bản tin khuyến mãi hằng ngày trên kênh đang dùng.
 - ``/khuyenmai moi``: gom lại ngay (chủ bot, admin Zalo); ``/khuyenmai nguon``: tình
   trạng từng nguồn.
@@ -73,10 +74,8 @@ async def _lookup(filter_text: str, now: dt.datetime, you: str, me: str) -> str:
             f"Kho khuyến mãi đang trống, {me} {'vừa bắt đầu' if started else 'đang'} đi gom từ "
             f"các trang, {you} nhắn lại /khuyenmai sau 1-2 phút nha."
         )
-    source, group, keyword = src.split_filter(fold(filter_text))
-    # Hiện từ khoá đúng chữ người dùng gõ (split_filter trả bản đã bỏ dấu).
-    words = filter_text.split()
-    shown = " ".join(words[len(words) - len(keyword.split()) :]) if keyword else ""
+    # keyword đã bỏ dấu để so khớp; shown là đúng chữ người dùng gõ để hiện tiêu đề.
+    source, group, keyword, shown = src.split_filter(filter_text)
     header = f"🛍️ KHUYẾN MÃI HOT {now:%d/%m}"
     limit = _LOOKUP_LIMIT
     if source is not None:

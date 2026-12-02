@@ -44,6 +44,8 @@ STORES: tuple[tuple[str, str, str], ...] = (
 _STORE_TIMEOUT_SEC = 25.0
 _TOTAL_TIMEOUT_SEC = 45.0
 _PER_STORE = 2
+# Hỏi đúng 1 cửa hàng ("/gia iphone 17 tgdd"): hiện nhiều phiên bản hơn của cửa hàng đó.
+_PER_STORE_ONLY = 5
 _MAX_LINES = 400
 # Món bị bỏ trừ khi câu hỏi có từ đó (đã bỏ dấu).
 _USED_WORDS = (
@@ -259,8 +261,17 @@ def _wanted(offer: Offer, query: str) -> bool:
     return matches_query(offer, query)
 
 
-def pick(offers: list[Offer], query: str) -> list[Offer]:
-    """Món khớp câu hỏi, mỗi cửa hàng tối đa ``_PER_STORE`` món rẻ nhất, xếp rẻ -> đắt."""
+def supports(store: str) -> bool:
+    """Cửa hàng có đường tra giá bằng code (khoá trùng services/retail_stores)."""
+    return any(key == store for key, _, _ in STORES)
+
+
+def _stores(only: str | None) -> list[tuple[str, str, str]]:
+    return [s for s in STORES if only is None or s[0] == only]
+
+
+def pick(offers: list[Offer], query: str, per_store: int = _PER_STORE) -> list[Offer]:
+    """Món khớp câu hỏi, mỗi cửa hàng tối đa ``per_store`` món rẻ nhất, xếp rẻ -> đắt."""
     chosen: list[Offer] = []
     for store, _, _ in STORES:
         mine = sorted(
@@ -272,7 +283,7 @@ def pick(offers: list[Offer], query: str) -> list[Offer]:
                 continue
             seen.add(offer.name)
             chosen.append(offer)
-            if len([c for c in chosen if c.store == store]) >= _PER_STORE:
+            if len([c for c in chosen if c.store == store]) >= per_store:
                 break
     return sorted(chosen, key=lambda o: o.price)
 
@@ -282,17 +293,19 @@ async def _fetch_store(store: str, url: str) -> list[Offer]:
     return parse_store(store, body.decode("utf-8", "replace"), url)
 
 
-async def search(query: str) -> tuple[list[Offer], list[str]]:
-    """(món khớp đã chọn, cửa hàng lỗi). Không raise."""
+async def search(query: str, only: str | None = None) -> tuple[list[Offer], list[str]]:
+    """(món khớp đã chọn, cửa hàng lỗi). ``only``: chỉ tra 1 cửa hàng (khoá trong STORES).
+    Không raise."""
     query = " ".join((query or "").split())[:80]
-    if not query:
+    stores = _stores(only)
+    if not query or not stores:
         return [], []
     q = quote(query)
-    tasks = [_fetch_store(store, url.format(q=q)) for store, _, url in STORES]
+    tasks = [_fetch_store(store, url.format(q=q)) for store, _, url in stores]
     results = await asyncio.gather(*tasks, return_exceptions=True)
     offers: list[Offer] = []
     failed: list[str] = []
-    for (store, label, _), result in zip(STORES, results, strict=True):
+    for (store, label, _), result in zip(stores, results, strict=True):
         if isinstance(result, BaseException):
             if isinstance(result, asyncio.CancelledError):
                 raise result
@@ -300,14 +313,21 @@ async def search(query: str) -> tuple[list[Offer], list[str]]:
             logger.info("product_prices: %s lỗi: %r", store, result)
             continue
         offers.extend(result)
-    return pick(offers, query), failed
+    return pick(offers, query, _PER_STORE if only is None else _PER_STORE_ONLY), failed
 
 
 def format_offers(
-    query: str, offers: list[Offer], failed: list[str], now: dt.datetime | None = None
+    query: str,
+    offers: list[Offer],
+    failed: list[str],
+    now: dt.datetime | None = None,
+    only: str | None = None,
 ) -> str:
     now = now or dt.datetime.now(VN_TZ)
-    lines = [f'💰 Giá "{query}" lúc {now:%H:%M %d/%m} - em tra thẳng trang các cửa hàng:']
+    if only is not None and offers:
+        lines = [f'💰 Giá "{query}" ở {offers[0].label} lúc {now:%H:%M %d/%m} - em tra thẳng web:']
+    else:
+        lines = [f'💰 Giá "{query}" lúc {now:%H:%M %d/%m} - em tra thẳng trang các cửa hàng:']
     for offer in offers:
         detail = ", ".join(
             x
@@ -321,8 +341,11 @@ def format_offers(
         head = f"🏨 {offer.label} — {vnd(offer.price)}" + (f" ({detail})" if detail else "")
         lines.append(f"{head}\n   {offer.name}\n   {offer.url}")
     cheapest = offers[0]
-    lines.append(f"🔥 Rẻ nhất: {cheapest.label} {vnd(cheapest.price)} ({cheapest.name}).")
-    missing = [label for _, label, _ in STORES if label not in {o.label for o in offers}]
+    if only is None:
+        lines.append(f"🔥 Rẻ nhất: {cheapest.label} {vnd(cheapest.price)} ({cheapest.name}).")
+    elif len(offers) > 1:
+        lines.append(f"🔥 Rẻ nhất ở đây: {vnd(cheapest.price)} ({cheapest.name}).")
+    missing = [label for _, label, _ in _stores(only) if label not in {o.label for o in offers}]
     notes = []
     if missing:
         notes.append("không thấy món khớp ở " + ", ".join(m for m in missing if m not in failed))
@@ -337,15 +360,16 @@ def format_offers(
     return "\n".join(lines)
 
 
-async def lookup(query: str) -> str | None:
-    """Chuỗi trả lời /gia bằng code; None khi không cửa hàng nào có món khớp. Chạy trong
+async def lookup(query: str, only: str | None = None) -> str | None:
+    """Chuỗi trả lời /gia bằng code; None khi không cửa hàng nào có món khớp (``only``: chỉ
+    tra 1 cửa hàng, cửa hàng không có trong STORES thì None ngay). Chạy trong
     hạn chót của lượt (ai.timeouts.bounded): hết giờ lượt thì TurnTimeoutError như mọi
     lời gọi khác của /gia; riêng trần _TOTAL_TIMEOUT_SEC của bước này hết thì trả None."""
     from ai import timeouts
 
     try:
         offers, failed = await timeouts.bounded(
-            lambda: search(query), own_timeout=_TOTAL_TIMEOUT_SEC
+            lambda: search(query, only), own_timeout=_TOTAL_TIMEOUT_SEC
         )
     except asyncio.TimeoutError:
         logger.info("product_prices: quá hạn khi tra %r.", query)
@@ -354,4 +378,4 @@ async def lookup(query: str) -> str | None:
         return None
     if not offers:
         return None
-    return format_offers(query, offers, failed)
+    return format_offers(query, offers, failed, only=only)

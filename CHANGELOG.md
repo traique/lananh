@@ -11,6 +11,17 @@ Quy ước:
 - Tăng Y khi có tính năng mới, Z khi chỉ sửa lỗi, X khi thay đổi lớn làm đổi cách dùng cũ.
 - Các bản 0.x được đánh số lại sau, gom theo các PR đã merge (#1 - #46).
 
+## 1.8.0 - 2026-12-02
+
+- /gia tra được giá ở 1 nơi bán: ghi tên cửa hàng ở đầu hoặc cuối câu, có dấu, không dấu,
+  viết liền hay tên miền đều được (/gia samsung s26 fe dienmaycholon, /gia tgdd iphone 17,
+  /gia tủ lạnh ở nguyễn kim).
+- Thế Giới Di Động, Điện máy Xanh, CellphoneS, Hoàng Hà Mobile: em đọc thẳng trang cửa hàng
+  đó (tối đa 5 món). Chợ Lớn, Nguyễn Kim, FPT Shop, Di Động Việt, Viettel Store, MediaMart,
+  Phong Vũ: em tra web chỉ trong trang của cửa hàng đó.
+- /khuyenmai: tên nơi bán đặt ở cuối câu cũng được, nhận cả tên viết liền và tên miền
+  (/khuyenmai samsung dienmayxanh, /khuyenmai tủ lạnh ở chợ lớn).
+
 ## 1.7.2 - 2026-12-02
 
 - /gia tra giá bằng code như khuyến mãi: đọc thẳng trang tìm kiếm Thế Giới Di Động, Điện máy

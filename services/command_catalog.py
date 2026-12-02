@@ -499,7 +499,8 @@ ENTRIES: tuple[Entry, ...] = (
        tg="commands.memory_family_cmd", chat="memory",
        menu="Duyệt cách trả lời em tự rút ra (ok|bo)"),
     # ── Tiện ích ──
-    _e("gia", LOOKUP, A, B, "tien_ich", "/gia <sản phẩm>", "Tìm và so sánh giá sản phẩm",
+    _e("gia", LOOKUP, A, B, "tien_ich", "/gia <sản phẩm> [nơi bán]",
+       "Tìm và so sánh giá sản phẩm, hoặc giá ở 1 nơi bán (tgdd, dmx, dienmaycholon...)",
        "tìm giá iPhone 16 Pro", "cmd:cmd_gia", ("tim gia", "so sanh gia", "gia san pham"),
        tg="commands.price_cmd", chat="gia", menu="Tìm giá sản phẩm"),
     _e("dich", LOOKUP, A, B, "tien_ich", "/dich [ja>vi|vi>ja] <nội dung>", "Dịch chat Nhật-Việt",

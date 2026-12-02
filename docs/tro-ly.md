@@ -91,7 +91,13 @@ Tài liệu chính: [README.md](../README.md).
   hàng; mọi từ của câu hỏi phải có trong tên món, bỏ máy cũ/đã kích hoạt/phụ kiện trừ khi hỏi
   tới; mỗi cửa hàng 2 món rẻ nhất, ghi cửa hàng không có hàng/chưa đọc được. Không cửa hàng
   nào có món khớp mới tìm web bằng Tavily, dự phòng tra web thật qua provider; cache 30
-  phút, kiểm link chết.
+  phút, kiểm link chết. Ghi nơi bán ở đầu hoặc cuối câu thì chỉ tra nơi đó
+  (`services/retail_stores.py`: tên có dấu/không dấu, viết liền, tên miền, từ nối "ở"/"tại"):
+  `/gia samsung s26 fe dienmaycholon`, `/gia tgdd iphone 17`. Nơi có đường code (TGDĐ, ĐMX,
+  CellphoneS, Hoàng Hà) đọc riêng trang tìm kiếm đó, tối đa 5 món; nơi khác (Chợ Lớn,
+  Nguyễn Kim, FPT Shop, Di Động Việt, Viettel Store, MediaMart, Phong Vũ) tra Tavily giới
+  hạn trong tên miền nơi đó (`include_domains`), không có kết quả thì AI tự tra web chỉ trên
+  trang đó.
 - Web search (Tavily) viết lại câu hỏi thành truy vấn độc lập + biến thể
   (multi-query song song, dùng lịch sử hội thoại) và đọc sâu 1-2 nguồn điểm
   cao qua Jina Reader cho câu hỏi cần số liệu chính xác (giá, tin tức) -
@@ -481,7 +487,9 @@ lời "chay" khi `/tavily off` (hoặc tắt trong `/admin`), khi chưa có
   lọc theo từ khoá; `/khuyenmai dmx|tgdd|cholon|nguyenkim|cellphones|hoangha|vincom|
   lotte|gigamall|vanhanh` theo nguồn, `/khuyenmai dienmay|tttm` theo nhóm;
   `/khuyenmai moi` gom lại ngay (chủ bot, admin Zalo). Gộp được nguồn/nhóm + từ khoá
-  (`/khuyenmai dmx máy lạnh`, `/khuyenmai tttm voucher` - `sources.split_filter`); từ khoá so
+  (`/khuyenmai dmx máy lạnh`, `/khuyenmai tttm voucher` - `sources.split_filter`); tên nơi
+  bán đứng đầu hoặc cuối, nhận cả tên viết liền/tên miền của `services/retail_stores.py`
+  (`/khuyenmai samsung dienmayxanh`, `/khuyenmai tủ lạnh ở chợ lớn`); từ khoá so
   cả đường dẫn link nên "tủ lạnh" khớp `/tu-lanh/samsung-inverter-382-lit` dù tên không ghi
   loại. Hỏi tự nhiên "có khuyến mãi gì hot không", "điện máy xanh đang giảm gì" đi đường
   code của `nl_commands`.
