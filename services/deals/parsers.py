@@ -145,21 +145,47 @@ class Product:
     url: str
     name: str
     price: int
-    old_price: int
-    pct: int
+    old_price: int | None  # None: không ghi giá cũ (không giảm)
+    pct: int | None
 
 
 def _vnd(raw: str) -> int:
     return int(raw.replace(".", ""))
 
 
-def _product(url: str, name: str, price: int, old: int, pct: int) -> Product | None:
+def _product(url: str, name: str, price: int, old: int | None, pct: int | None) -> Product | None:
     name = clean_title(name)
     if len(name) < _MIN_PRODUCT_NAME or not _PRICE_RANGE[0] <= price <= _PRICE_RANGE[1]:
         return None
-    if old <= price or not 1 <= pct <= 99:
-        return None
+    if old is not None and (old <= price or not pct or not 1 <= pct <= 99):
+        old, pct = None, None
     return Product(url, name[:_MAX_TITLE], price, old, pct)
+
+
+def mwg_line_product(line: str, base_url: str) -> Product | None:
+    """1 dòng markdown Jina của trang MWG (TGDĐ, DMX - flash sale, tìm kiếm): "[Tên](url
+    "Tên")[thông số](url)[7.490.000đ](url)[~~7.990.000đ~~-6%](url)". Không có giá thì None;
+    không có giá cũ thì old_price/pct = None."""
+    links = [
+        (m.group(1), urljoin(base_url, m.group(2).strip()), m.group(3))
+        for m in _MD_LINK_RE.finditer(_MD_IMAGE_RE.sub(" ", line))
+    ]
+    if not links:
+        return None
+    name = next((t for _, _, t in links if t), None) or next(
+        (inner for inner, _, _ in links if len(clean_title(inner)) >= _MIN_PRODUCT_NAME), None
+    )
+    price = next((m for inner, _, _ in links if (m := _PRICE_RE.match(inner))), None)
+    old = next((m for inner, _, _ in links if (m := _OLD_PRICE_RE.match(inner))), None)
+    if not name or not price:
+        return None
+    return _product(
+        links[0][1],
+        name,
+        _vnd(price.group(1)),
+        _vnd(old.group(1)) if old else None,
+        int(old.group(2)) if old else None,
+    )
 
 
 def products_from_markdown(markdown: str, base_url: str) -> list[Product]:
@@ -175,29 +201,16 @@ def products_from_markdown(markdown: str, base_url: str) -> list[Product]:
     for line in text.splitlines():
         if "đ" not in line and "₫" not in line:
             continue
-        links = [
-            (m.group(1), urljoin(base_url, m.group(2).strip()), m.group(3))
-            for m in _MD_LINK_RE.finditer(line)
-        ]
-        if not links:
-            continue
-        found: Product | None = None
-        name = next((t for _, _, t in links if t), None) or next(
-            (inner for inner, _, _ in links if len(clean_title(inner)) >= _MIN_PRODUCT_NAME), None
-        )
-        price = next((m for inner, _, _ in links if (m := _PRICE_RE.match(inner))), None)
-        old = next((m for inner, _, _ in links if (m := _OLD_PRICE_RE.match(inner))), None)
-        if name and price and old:
-            found = _product(
-                links[0][1], name, _vnd(price.group(1)), _vnd(old.group(1)), int(old.group(2))
-            )
-        else:
-            for inner, url, title_attr in links:
-                inline = _INLINE_PRODUCT_RE.search(inner)
+        found = mwg_line_product(line, base_url)
+        if found is not None and found.old_price is None:
+            found = None  # không giảm giá: không phải deal
+        if found is None:
+            for m in _MD_LINK_RE.finditer(line):
+                inline = _INLINE_PRODUCT_RE.search(m.group(1))
                 if inline:
                     found = _product(
-                        url,
-                        title_attr or inline.group("name"),
+                        urljoin(base_url, m.group(2).strip()),
+                        m.group(3) or inline.group("name"),
                         _vnd(inline.group("price")),
                         _vnd(inline.group("old")),
                         int(inline.group("pct")),

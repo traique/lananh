@@ -388,6 +388,13 @@ async def test_lenh_khuyenmai_tra_cuu_loc_va_cai_dat(world):
     assert (
         "OPPO A6x" in tgdd and "Giảm ngay 2 triệu khi mua iPhone 18 Pro" in tgdd
     )  # bài + flash sale
+    combo = await deals.handle("dmx máy lọc nước", OWNER, "telegram", True)
+    assert 'Khuyến mãi có "máy lọc nước" ở Điện máy Xanh' in combo and "Kangaroo" not in combo
+    assert "Máy lọc nước - Bỏ Cũ Lấy Mới" in combo
+    group_kw = await deals.handle("tttm black friday", OWNER, "telegram", True)
+    assert "(Trung tâm thương mại (TP.HCM))" in group_kw and "Gigamall:" in group_kw
+    by_path = await deals.handle("tủ lạnh", OWNER, "telegram", True)
+    assert "Samsung Inverter 382 lít" in by_path  # tên không có chữ tủ lạnh, link có /tu-lanh/
     group = await deals.handle("tttm", OWNER, "telegram", True)
     assert "Trung tâm thương mại" in group and "Gigamall:" in group
     keyword = await deals.handle("máy lọc nước", OWNER, "telegram", True)

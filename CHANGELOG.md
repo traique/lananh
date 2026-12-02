@@ -11,6 +11,17 @@ Quy ước:
 - Tăng Y khi có tính năng mới, Z khi chỉ sửa lỗi, X khi thay đổi lớn làm đổi cách dùng cũ.
 - Các bản 0.x được đánh số lại sau, gom theo các PR đã merge (#1 - #46).
 
+## 1.7.2 - 2026-12-02
+
+- /gia tra giá bằng code như khuyến mãi: đọc thẳng trang tìm kiếm Thế Giới Di Động, Điện máy
+  Xanh, CellphoneS, Hoàng Hà Mobile, lấy giá niêm yết, giá cũ, % giảm từng máy; mỗi cửa hàng
+  2 món rẻ nhất, bỏ máy cũ và phụ kiện trừ khi anh hỏi. Không cửa hàng nào có mới tra web + AI
+  như trước.
+- /khuyenmai: lọc gộp được nguồn + từ khoá (/khuyenmai dmx máy lạnh, /khuyenmai tttm voucher);
+  từ khoá loại hàng (tủ lạnh, máy giặt) khớp cả khi tên món không ghi loại; trang web
+  /khuyen-mai mỗi nơi bán 1 mục (bài + flash sale gộp chung).
+- /help all và ví dụ trong /help có thêm /khuyenmai, /tinai, "tìm giá iPhone 17".
+
 ## 1.7.1 - 2026-12-01
 
 - /khuyenmai hiện deal ở mức sản phẩm: tên máy, giá sau giảm, % giảm, giá cũ (vd "Samsung

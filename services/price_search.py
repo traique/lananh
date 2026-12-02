@@ -1,6 +1,7 @@
 """Tra giá sản phẩm (/gia) dùng chung cho Telegram, Zalo/Zoom và tool
-tim_gia của /agent: tìm web (Tavily -> grounded fallback), cache ngắn hạn
-theo tên sản phẩm và kiểm tra link chết trong kết quả.
+tim_gia của /agent: đọc thẳng trang tìm kiếm các cửa hàng bằng code
+(services/product_prices, như kho khuyến mãi), không ra thì tìm web (Tavily ->
+grounded fallback); cache ngắn hạn theo tên sản phẩm và kiểm tra link chết.
 """
 
 import asyncio
@@ -13,7 +14,7 @@ from typing import Any, AsyncIterator
 import httpx
 
 from ai import orchestrator, tavily_client
-from ai.timeouts import turn_deadline
+from ai.timeouts import TurnTimeoutError, turn_deadline
 from services import http_client, web_search
 from services.public_http import public_status
 
@@ -223,6 +224,22 @@ async def search_price(product_name: str) -> tuple[str, bool]:
 
 
 async def _search_price(product_name: str) -> tuple[str, bool]:
+    # Đường code trước (services/product_prices): đọc trang tìm kiếm TGDĐ, DMX, CellphoneS,
+    # Hoàng Hà, bóc giá từng món - không AI. Không cửa hàng nào có món khớp mới tra web + AI.
+    try:
+        from services import product_prices
+
+        direct = await product_prices.lookup(product_name)
+    except TurnTimeoutError:
+        raise
+    except Exception:
+        logger.warning(
+            "Tra giá bằng code lỗi cho %r, chuyển Tavily/AI.", product_name, exc_info=True
+        )
+        direct = None
+    if direct:
+        return direct, False
+
     search_results: str | None = None
     try:
         tavily_response = await tavily_client.search_results(

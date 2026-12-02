@@ -75,7 +75,11 @@ _HELP_COMMON = """Lịch, thần số học, tử vi, bát tự, kỳ môn, phon
   (vd /xoso tây ninh, /xoso đà lạt 123456); /xoso tinh — lịch các đài, đài quay hôm nay
 /thoitiet [địa điểm] — thời tiết; /thoitiet nha <tỉnh> — đặt thành phố của riêng mình
 /bantin on|off|<giờ>|xem — bản tin sáng cá nhân (thời tiết, âm lịch, nhắc việc, vàng, danh mục, tin);
-  /bantin xang on|off — thêm giá xăng dầu
+  /bantin xang on|off — thêm giá xăng dầu; /bantin khuyenmai on|off — thêm deal mới
+/khuyenmai [từ khoá|nguồn|dienmay|tttm] — sản phẩm đang giảm sâu (giá, % giảm, giá cũ) và chương trình ở
+  Điện máy Xanh, TGDĐ, Chợ Lớn, Nguyễn Kim, CellphoneS, Hoàng Hà, Vincom, Lotte, Gigamall, Vạn Hạnh
+  (vd /khuyenmai samsung, /khuyenmai dmx máy lạnh); /khuyenmai on|off|<giờ> — bản tin deal mới mỗi sáng;
+  /khuyenmai theo iphone 17 — báo ngay khi có deal khớp; /khuyenmai theo|bo <số> — xem/bỏ từ khoá
 /chuy — có gì cần mình chú ý: nhắc việc hôm nay, ngày nhớ, cảnh báo danh mục, hỏi thăm đang chờ
   (hoặc hỏi "hôm nay có gì cần lo")
 /yenlang on|off|22-7 — giờ yên lặng: ban đêm chỉ nhắn ngay nhắc việc đã đặt, tin khác gom lại sáng gửi
@@ -147,6 +151,8 @@ _HELP_ADMIN_ONLY = """Chỉ admin
 /rag <câu hỏi> — tra cứu kiến thức trong thư mục rag/
 /ragxuly <file> — dọn file md OCR trong rag/ ở nền, kết quả báo về Telegram chủ bot
 /bangtinsang (hoặc /bantinsang) — gửi ngay Bản tin sáng tới cả Zalo + Zoom (bình thường tự gửi lúc 8h)
+/tinai [moi|gui] — bản tin AI từ nguồn gốc (AI News, Hugging Face Papers, arXiv, alphaXiv, Artificial
+  Analysis, The Batch); tự gửi Zalo + Zoom lúc 8h30, gui = phát ngay
 /tintuc — đọc Điểm tin mới ngay tại đúng kênh đang gọi lệnh
 /tinai [moi|gui] — bản tin AI (smol.ai, Hugging Face, arXiv, alphaXiv, Artificial Analysis, The Batch); gui = phát Zalo + Zoom
 /nhomzalo [từ khoá] — mọi nhóm Zalo bot đang ở: tên, số thành viên, group ID
