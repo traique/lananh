@@ -103,7 +103,8 @@ _COMPARE_RE = re.compile(
     re.IGNORECASE,
 )
 _PAGE_FOLLOW_UP_RE = re.compile(
-    r"\b(?:bài|bai|trang|link|đường link|duong link|bài viết|bai viet|bài báo|bai bao)\s+"
+    r"\b(?:bài|bai|trang|link|đường link|duong link|bài viết|bai viet|bài báo|bai bao|"
+    r"bài đăng|bai dang|thread|tweet|post)\s+"
     r"(?:này|nay|đó|do|trên|tren|vừa rồi|vua roi|kia)\b|\btrong bài\b|\btheo bài\b",
     re.IGNORECASE,
 )

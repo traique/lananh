@@ -85,6 +85,21 @@ Tài liệu chính: [README.md](../README.md).
   Anh đọc trang rồi trả lời theo nội dung trang (mục "Hội thoại và trí nhớ").
   Gateway Zalo gửi kèm URL của tin "chia sẻ link" và không coi ảnh xem trước của
   link là tin ảnh.
+- Đọc bài / thread X (Twitter) (`services/x_reader.py`, port rút gọn từ muse-tan, MIT -
+  xem `THIRD_PARTY_NOTICES.md`): dán link x.com, twitter.com, fxtwitter/vxtwitter thì trả
+  nguyên văn cả thread của tác giả (đi ngược tới bài đầu, đi xuôi các bài tác giả tự trả
+  lời), bài dài (note tweet), X Article, bài trích dẫn, bài người khác đang được trả lời;
+  không qua AI, không cần tài khoản. Bài không phải tiếng Việt kèm gợi ý "dịch bài này" /
+  "tóm tắt bài này" (câu nối tiếp chat AI với nội dung vừa đọc, nhận cả "thread này",
+  "tweet này"). Link kèm yêu cầu ("dịch giúp anh <link>") và `doc_link` của `/agent` đọc
+  qua `web_reader.read_url`, nay gọi x_reader trước rồi mới tới Jina.
+  - Nguồn: `cdn.syndication.twimg.com/tweet-result` (JSON công khai, không chính thức) +
+    trang `x.com/<tên>/status/<id>` không đăng nhập (chỉ để dò id bài tiếp theo và lấy đủ
+    chữ bài dài). X đổi định dạng thì `read_url` quay về Jina; bài đã xoá/tài khoản khoá
+    báo luôn.
+  - Trần mỗi lần đọc: 40 lệnh syndication, 6 trang (1 MB mỗi trang), 25 bài, 25 giây;
+    dừng sớm thì ghi "thread có thể còn bài tiếp theo". Không lấy dòng thời gian tài
+    khoản, không theo dõi định kỳ, không quét hàng loạt.
 - `/gia`: tra giá bằng code trước (`services/product_prices.py`): đọc trang tìm kiếm Thế
   Giới Di Động, Điện máy Xanh, CellphoneS, Hoàng Hà Mobile qua Jina Reader (4 trang song
   song, mỗi trang có trần byte/hạn chót), bóc tên, giá niêm yết, giá cũ, % giảm, tình trạng
@@ -933,7 +948,7 @@ hỏi>` (`ai/agent_service.py`) để MODEL tự quyết định:
 - Tool (danh bạ chung `services/tool_registry.py`): `tim_web`, `tim_gia`,
   `xem_thong_ke` (chủ bot/admin), `xem_gia_co_phieu`, `doc_link` (chỉ URL có
   nguyên văn trong câu hỏi hoặc kết quả `tim_web`/`tim_gia`, SSRF guard trong
-  `services/web_reader.py`), `xem_rss`, cộng các tool CHỈ ĐỌC của chat: ghi chú,
+  `services/web_reader.py`; link X đọc cả thread qua `services/x_reader.py`), `xem_rss`, cộng các tool CHỈ ĐỌC của chat: ghi chú,
   nhắc việc, ngày nhớ, chi tiêu, thời tiết, âm lịch, danh mục, kho `rag/` (chủ
   bot/admin). Không có tool GHI dữ liệu trong `/agent`.
 - Mô tả tool/schema viết gọn kiểu EasyTool (1 câu + dạng args + khi nào dùng) để

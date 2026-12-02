@@ -21,6 +21,9 @@ Quy ước:
   Phong Vũ: em tra web chỉ trong trang của cửa hàng đó.
 - /khuyenmai: tên nơi bán đặt ở cuối câu cũng được, nhận cả tên viết liền và tên miền
   (/khuyenmai samsung dienmayxanh, /khuyenmai tủ lạnh ở chợ lớn).
+- Đọc được link X (Twitter): dán link là em gửi nguyên văn cả thread của tác giả, kể cả bài
+  dài và bài được trích dẫn, không cần tài khoản. Bài tiếng Anh thì nhắn "dịch bài này" hoặc
+  "tóm tắt bài này"; gửi link kèm câu hỏi hay dùng /agent cũng đọc được bài X.
 
 ## 1.7.2 - 2026-12-02
 

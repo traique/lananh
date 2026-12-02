@@ -6,6 +6,9 @@ Hai cách gọi (mọi kênh: Telegram, Zalo, Zoom):
   dịch...) vẫn đi chat AI như cũ.
 - Nhắn "đọc bài 2": đọc bài số 2 trong mục "TIN ĐÁNG CHÚ Ý" của bản tin gần
   nhất (services/morning_news.py lưu danh sách link qua ``save_digest_links``).
+- Dán link bài X (Twitter): đọc cả thread của tác giả, bài dài, bài trích dẫn qua
+  services/x_reader. Bài không phải tiếng Việt kèm gợi ý "dịch bài này" (câu nối tiếp đi
+  chat AI với nội dung vừa đọc, services/chat_context).
 
 Không qua LLM: trả về đúng chữ của bài (tiêu đề, sapo, các đoạn), cắt ở
 MAX_ARTICLE_CHARS. Tải HTML qua ``web_reader._get_public`` (chặn SSRF, trần
@@ -27,7 +30,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from core import database as db
-from services import web_reader
+from services import reply_audience, web_reader, x_reader
 
 logger = logging.getLogger(__name__)
 
@@ -155,7 +158,7 @@ def find_request(text: str) -> tuple[str, str | int] | None:
     if match:
         return "number", int(match.group(1))
     urls = [u.rstrip(".,;!?") for u in _URL_RE.findall(text)]
-    news = [u for u in urls if is_news_url(u)]
+    news = [u for u in urls if is_news_url(u) or x_reader.is_x_url(u)]
     if len(news) != 1 or len(urls) != 1:
         return None
     rest = re.sub(r"\s+", " ", _URL_RE.sub(" ", text)).strip()
@@ -340,9 +343,28 @@ async def maybe_handle(text: str) -> str | None:
             return error
     else:
         url = str(value)
+    if x_reader.is_x_url(url):
+        return await _read_x(url)
     try:
         article = await asyncio.wait_for(read_article(url), _READ_TIMEOUT_SEC)
     except (ArticleError, TimeoutError) as exc:
         logger.warning("Đọc bài '%s' lỗi: %r", url, exc)
         return f"❌ Không đọc được bài này ({str(exc) or 'quá thời gian chờ'}).\n🔗 {url}"
     return format_article(article)
+
+
+async def _read_x(url: str) -> str:
+    """Nguyên văn bài/thread X; không phải tiếng Việt thì gợi ý nhờ dịch/tóm tắt."""
+    try:
+        thread = await asyncio.wait_for(x_reader.fetch_thread(url), _READ_TIMEOUT_SEC)
+    except (x_reader.XReaderError, TimeoutError) as exc:
+        logger.warning("Đọc bài X '%s' lỗi: %r", url, exc)
+        return f"❌ Không đọc được bài X này ({str(exc) or 'quá thời gian chờ'}).\n🔗 {url}"
+    text = x_reader.format_thread(thread, MAX_ARTICLE_CHARS)
+    if thread.lang and thread.lang not in {"vi", "und", "zxx", "qme", "qam"}:
+        you, me = reply_audience.forms()
+        text += (
+            f'\n\n💬 {you.capitalize()} nhắn "dịch bài này" để {me} dịch sang tiếng Việt, '
+            '"tóm tắt bài này" để tóm gọn.'
+        )
+    return text
