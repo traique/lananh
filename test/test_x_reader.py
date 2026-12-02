@@ -314,6 +314,32 @@ async def test_dan_link_x_tra_nguyen_thread_kem_goi_y_dich(monkeypatch, thread_p
     )
 
 
+async def test_khong_hoi_noi_tiep_duoc_thi_khong_goi_y_dich(
+    monkeypatch, thread_posts, thread_pages
+):
+    monkeypatch.setattr(x_reader, "_fetch", FakeX(thread_posts, thread_pages).fetch)
+    reply = await article_reader.maybe_handle(
+        f"https://x.com/karpathy/status/{ROOT}", follow_up=False
+    )
+    assert reply.startswith("🐦 Thread của Karpathy") and "dịch bài này" not in reply
+
+
+async def test_cong_doc_bai_goi_y_dich_theo_quyen_doc_link(monkeypatch):
+    from services import quick_reply
+
+    seen = {}
+
+    async def fake_handle(text, *, follow_up=True):
+        seen["follow_up"] = follow_up
+        return "ok"
+
+    monkeypatch.setattr(article_reader, "maybe_handle", fake_handle)
+    monkeypatch.setenv("CHAT_READ_LINKS_MEMBERS", "0")
+    turn = quick_reply.QuickTurn(-5, "https://x.com/a/status/1", "zalo", False, True)
+    assert await quick_reply._article(turn) == "ok"
+    assert seen["follow_up"] is False
+
+
 async def test_bai_tieng_viet_khong_goi_y_dich(monkeypatch):
     posts = {LAST: _payload(LAST, "Chào cả nhà", lang="vi")}
     monkeypatch.setattr(x_reader, "_fetch", FakeX(posts, {}).fetch)

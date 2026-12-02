@@ -331,8 +331,10 @@ def format_article(article: Article, max_chars: int = MAX_ARTICLE_CHARS) -> str:
     return "\n\n".join(parts)
 
 
-async def maybe_handle(text: str) -> str | None:
-    """Trả nguyên văn bài báo nếu tin nhắn là yêu cầu đọc bài, ngược lại None."""
+async def maybe_handle(text: str, *, follow_up: bool = True) -> str | None:
+    """Trả nguyên văn bài báo nếu tin nhắn là yêu cầu đọc bài, ngược lại None.
+    ``follow_up``: người gửi hỏi nối tiếp được về trang vừa đọc (chat_context.links_allowed)
+    - bật thì bài X không phải tiếng Việt kèm gợi ý "dịch bài này"."""
     request = find_request(text)
     if request is None:
         return None
@@ -344,7 +346,7 @@ async def maybe_handle(text: str) -> str | None:
     else:
         url = str(value)
     if x_reader.is_x_url(url):
-        return await _read_x(url)
+        return await _read_x(url, follow_up=follow_up)
     try:
         article = await asyncio.wait_for(read_article(url), _READ_TIMEOUT_SEC)
     except (ArticleError, TimeoutError) as exc:
@@ -353,7 +355,7 @@ async def maybe_handle(text: str) -> str | None:
     return format_article(article)
 
 
-async def _read_x(url: str) -> str:
+async def _read_x(url: str, *, follow_up: bool) -> str:
     """Nguyên văn bài/thread X; không phải tiếng Việt thì gợi ý nhờ dịch/tóm tắt."""
     try:
         thread = await asyncio.wait_for(x_reader.fetch_thread(url), _READ_TIMEOUT_SEC)
@@ -361,7 +363,7 @@ async def _read_x(url: str) -> str:
         logger.warning("Đọc bài X '%s' lỗi: %r", url, exc)
         return f"❌ Không đọc được bài X này ({str(exc) or 'quá thời gian chờ'}).\n🔗 {url}"
     text = x_reader.format_thread(thread, MAX_ARTICLE_CHARS)
-    if thread.lang and thread.lang not in {"vi", "und", "zxx", "qme", "qam"}:
+    if follow_up and thread.lang and thread.lang not in {"vi", "und", "zxx", "qme", "qam"}:
         you, me = reply_audience.forms()
         text += (
             f'\n\n💬 {you.capitalize()} nhắn "dịch bài này" để {me} dịch sang tiếng Việt, '
