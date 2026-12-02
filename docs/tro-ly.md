@@ -85,8 +85,13 @@ Tài liệu chính: [README.md](../README.md).
   Anh đọc trang rồi trả lời theo nội dung trang (mục "Hội thoại và trí nhớ").
   Gateway Zalo gửi kèm URL của tin "chia sẻ link" và không coi ảnh xem trước của
   link là tin ảnh.
-- `/gia`: tìm giá sản phẩm bằng Tavily, dự phòng tra web thật qua provider tự
-  tra được; cache 30 phút, kiểm link chết.
+- `/gia`: tra giá bằng code trước (`services/product_prices.py`): đọc trang tìm kiếm Thế
+  Giới Di Động, Điện máy Xanh, CellphoneS, Hoàng Hà Mobile qua Jina Reader (4 trang song
+  song, mỗi trang có trần byte/hạn chót), bóc tên, giá niêm yết, giá cũ, % giảm, tình trạng
+  hàng; mọi từ của câu hỏi phải có trong tên món, bỏ máy cũ/đã kích hoạt/phụ kiện trừ khi hỏi
+  tới; mỗi cửa hàng 2 món rẻ nhất, ghi cửa hàng không có hàng/chưa đọc được. Không cửa hàng
+  nào có món khớp mới tìm web bằng Tavily, dự phòng tra web thật qua provider; cache 30
+  phút, kiểm link chết.
 - Web search (Tavily) viết lại câu hỏi thành truy vấn độc lập + biến thể
   (multi-query song song, dùng lịch sử hội thoại) và đọc sâu 1-2 nguồn điểm
   cao qua Jina Reader cho câu hỏi cần số liệu chính xác (giá, tin tức) -
@@ -475,8 +480,11 @@ lời "chay" khi `/tavily off` (hoặc tắt trong `/admin`), khi chưa có
 - `/khuyenmai`: top deal hot đang có (mỗi nguồn tối đa 3); `/khuyenmai máy lạnh`
   lọc theo từ khoá; `/khuyenmai dmx|tgdd|cholon|nguyenkim|cellphones|hoangha|vincom|
   lotte|gigamall|vanhanh` theo nguồn, `/khuyenmai dienmay|tttm` theo nhóm;
-  `/khuyenmai moi` gom lại ngay (chủ bot, admin Zalo). Hỏi tự nhiên "có khuyến mãi gì
-  hot không", "điện máy xanh đang giảm gì" đi đường code của `nl_commands`.
+  `/khuyenmai moi` gom lại ngay (chủ bot, admin Zalo). Gộp được nguồn/nhóm + từ khoá
+  (`/khuyenmai dmx máy lạnh`, `/khuyenmai tttm voucher` - `sources.split_filter`); từ khoá so
+  cả đường dẫn link nên "tủ lạnh" khớp `/tu-lanh/samsung-inverter-382-lit` dù tên không ghi
+  loại. Hỏi tự nhiên "có khuyến mãi gì hot không", "điện máy xanh đang giảm gì" đi đường
+  code của `nl_commands`.
 - Theo dõi từ khoá: `/khuyenmai theo iphone 17` (tối đa 10 từ khoá/người, `/khuyenmai theo`
   xem, `/khuyenmai bo <số|từ khoá>` bỏ). Sau mỗi lượt gom, deal MỚI khớp từ khoá được báo
   ngay qua `notify_hub` nguồn `deals_watch` (URGENT: giờ yên lặng thì giữ tới sáng), tối

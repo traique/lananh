@@ -73,10 +73,12 @@ async def _lookup(filter_text: str, now: dt.datetime, you: str, me: str) -> str:
             f"Kho khuyến mãi đang trống, {me} {'vừa bắt đầu' if started else 'đang'} đi gom từ "
             f"các trang, {you} nhắn lại /khuyenmai sau 1-2 phút nha."
         )
-    folded = fold(filter_text)
-    source = src.find_source(folded)
-    group = src.find_group(folded) if source is None else None
+    source, group, keyword = src.split_filter(fold(filter_text))
+    # Hiện từ khoá đúng chữ người dùng gõ (split_filter trả bản đã bỏ dấu).
+    words = filter_text.split()
+    shown = " ".join(words[len(words) - len(keyword.split()) :]) if keyword else ""
     header = f"🛍️ KHUYẾN MÃI HOT {now:%d/%m}"
+    limit = _LOOKUP_LIMIT
     if source is not None:
         keys = {s.key for s in src.sources_for_label(source.label)}
         rows = [r for r in rows if r.get("source") in keys]
@@ -86,12 +88,13 @@ async def _lookup(filter_text: str, now: dt.datetime, you: str, me: str) -> str:
         rows = [r for r in rows if r.get("group_key") == group]
         header = f"🛍️ {src.GROUP_LABELS[group]} - khuyến mãi hot"
         limit = _KEYWORD_LIMIT
-    elif folded:
-        rows = [r for r in rows if rank.matches(r, folded)]
-        header = f'🛍️ Khuyến mãi có "{filter_text.strip()[:_MAX_KEYWORD]}"'
+    if keyword:
+        rows = [r for r in rows if rank.matches(r, keyword)]
+        where = (
+            f" ở {source.label}" if source else (f" ({src.GROUP_LABELS[group]})" if group else "")
+        )
+        header = f'🛍️ Khuyến mãi có "{shown[:_MAX_KEYWORD]}"{where}'
         limit = _KEYWORD_LIMIT
-    else:
-        limit = _LOOKUP_LIMIT
     if not rows:
         return (
             f'{me.capitalize()} chưa thấy khuyến mãi nào khớp "{filter_text.strip()[:_MAX_KEYWORD]}" '

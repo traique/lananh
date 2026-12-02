@@ -1555,7 +1555,12 @@ async def deals_page(request: Request) -> HTMLResponse:
     group = params.get("nhom", "")[:20]
     group = group if group in deal_sources.GROUP_LABELS else ""
     source = params.get("nguon", "")[:20]
-    source = source if deal_sources.by_key(source) else ""
+    chosen_source = deal_sources.by_key(source)
+    source_keys: set[str] = set()
+    if chosen_source is not None:
+        source_keys = {s.key for s in deal_sources.sources_for_label(chosen_source.label)}
+    else:
+        source = ""
     q = " ".join(params.get("q", "")[:60].split())
     now = dt.datetime.now(_VN_TZ)
     error, rows, last_collect = "", [], ""
@@ -1572,8 +1577,8 @@ async def deals_page(request: Request) -> HTMLResponse:
         rows = []
     if group:
         rows = [r for r in rows if r.get("group_key") == group]
-    if source:
-        rows = [r for r in rows if r.get("source") == source]
+    if source_keys:
+        rows = [r for r in rows if r.get("source") in source_keys]
     if q:
         rows = [r for r in rows if deal_rank.matches(r, q)]
     products = deal_rank.pick_top(
@@ -1607,7 +1612,8 @@ async def deals_page(request: Request) -> HTMLResponse:
         error=error,
         blocks=blocks,
         groups=list(deal_sources.GROUP_LABELS.items()),
-        sources=[(s.key, s.label) for s in deal_sources.SOURCES],
+        # 1 mục mỗi nơi bán (bài khuyến mãi + flash sale cùng nhãn gộp làm một).
+        sources=list({s.label: s.key for s in deal_sources.SOURCES}.items()),
         nhom=group,
         nguon=source,
         q=q,

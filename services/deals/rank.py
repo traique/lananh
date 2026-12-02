@@ -174,11 +174,13 @@ def final_score(row: dict, now: dt.datetime) -> int:
 
 
 def matches(row: dict, keyword: str) -> bool:
-    """Từ khoá người dùng (đã bỏ dấu) nằm trong tiêu đề/tóm tắt/tên nguồn."""
+    """Từ khoá người dùng (đã bỏ dấu) nằm trong tiêu đề/tóm tắt/tên nguồn hoặc đường dẫn
+    link ("tủ lạnh" khớp /tu-lanh/samsung-inverter-382-lit dù tên không có chữ tủ lạnh)."""
     needle = " ".join(fold(keyword).split())
     if not needle:
         return True
-    hay = fold(f"{row.get('title', '')} {row.get('summary', '')} {row.get('source', '')}")
+    path = str(row.get("url") or "").split("//", 1)[-1].split("?", 1)[0].replace("-", " ")
+    hay = fold(f"{row.get('title', '')} {row.get('summary', '')} {row.get('source', '')} {path}")
     return needle in hay
 
 

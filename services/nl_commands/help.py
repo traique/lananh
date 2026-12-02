@@ -12,6 +12,7 @@ _EXAMPLES_COMMON = (
     "“nhắc {you} 8h tối mai gọi mẹ”, “cafe 45k”, “tháng này {you} tiêu bao nhiêu”",
     "“xem tử vi 15/3/1990 9h30 nam”, “ngày tốt tháng này”, “dịch giúp: お世話になります”",
     "“phân tích FPT”, “xem danh mục”, “hôm nay có gì cần {you} chú ý”",
+    "“có khuyến mãi gì hot không”, “điện máy xanh đang giảm gì”, “tìm giá iPhone 17”",
 )
 _EXAMPLES_STAFF = "“provider đang chạy cái nào”, “tóm tắt nhóm Gia đình hôm nay”"
 

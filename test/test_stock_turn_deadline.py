@@ -307,6 +307,12 @@ async def test_search_price_co_han_chot_rieng_cho_ca_luot(monkeypatch, short_dea
         seen.append(timeouts.remaining_turn_seconds())
         return await _slow_ai_call()
 
+    from services import product_prices
+
+    async def no_direct(query):
+        return None  # đường code (trang cửa hàng) không ra món nào -> đường web + AI
+
+    monkeypatch.setattr(product_prices, "lookup", no_direct)
     monkeypatch.setattr(price_search.tavily_client, "search_results", tavily_down)
     monkeypatch.setattr(price_search.orchestrator, "ask", slow_ask)
     started = time.monotonic()

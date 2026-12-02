@@ -183,6 +183,26 @@ def sources_for_label(label: str) -> list[Source]:
     return [s for s in SOURCES if s.label == label]
 
 
+def split_filter(folded: str) -> tuple[Source | None, str | None, str]:
+    """(nguồn, nhóm, từ khoá còn lại) từ chữ đã bỏ dấu: "dmx may lanh" -> (dmx, None,
+    "may lanh"); "tttm voucher" -> (None, tttm, "voucher"); "iphone" -> (None, None, "iphone").
+    Tên nguồn/nhóm phải đứng đầu và là từ trọn vẹn; tên dài được thử trước."""
+    folded = " ".join(folded.split())
+    names: list[tuple[str, Source | None, str | None]] = []
+    for source in SOURCES:
+        for alias in (source.key, *source.aliases):
+            names.append((alias, source, None))
+    for group, aliases in GROUP_ALIASES.items():
+        for alias in (group, *aliases):
+            names.append((alias, None, group))
+    for alias, source, group in sorted(names, key=lambda n: -len(n[0])):
+        if folded == alias:
+            return source, group, ""
+        if folded.startswith(alias + " "):
+            return source, group, folded[len(alias) :].strip()
+    return None, None, folded
+
+
 def find_group(folded: str) -> str | None:
     folded = " ".join(folded.split())
     for group, aliases in GROUP_ALIASES.items():
