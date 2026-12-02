@@ -200,7 +200,7 @@ async def test_link_bao_tra_nguyen_bai_khong_qua_chat(chat_fakes, monkeypatch):
     async def no_command(*args, **kwargs):
         return None
 
-    async def fake_article(text):
+    async def fake_article(text, **_kwargs):
         return "📰 NGUYÊN BÀI" if "vnexpress.net" in text else None
 
     monkeypatch.setattr(ccs.portfolio_service, "handle_command", no_command)
