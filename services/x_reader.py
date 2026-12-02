@@ -30,6 +30,7 @@ import datetime as dt
 import html as htmlmod
 import json
 import logging
+import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -53,6 +54,9 @@ SYND_TIMEOUT_SEC = 10.0
 PAGE_TIMEOUT_SEC = 15.0
 SYND_MAX_BYTES = 256 * 1024
 PAGE_MAX_BYTES = 1024 * 1024
+PHOTO_MAX_BYTES = 3 * 1024 * 1024
+PHOTO_TIMEOUT_SEC = 20.0
+_PHOTO_HOST = "pbs.twimg.com"
 MAX_UP = 12  # số bài đi ngược tối đa (cùng tác giả)
 MAX_POSTS = 25
 MAX_HOPS = 8
@@ -737,3 +741,69 @@ def format_thread(thread: Thread, max_chars: int = MAX_CHARS, *, link: bool = Tr
 async def read_text(url: str, *, max_chars: int = MAX_CHARS) -> str:
     """Thread dạng chữ cho web_reader.read_url (chat AI, /agent doc_link, tra web đọc sâu)."""
     return format_thread(await fetch_thread(url), max_chars)
+
+
+async def fetch_post(url: str, *, budget_sec: float = 10.0) -> Post:
+    """Chỉ 1 bài (không ghép thread) + chữ đầy đủ nếu là bài dài - cho bản tin /tinai."""
+    target = parse_target(url, allow_id=True)
+    if target is None:
+        raise XReaderError("link X không hợp lệ")
+    fetcher = _Fetcher(budget_sec)
+    post = to_post(await fetcher.synd(target.post_id, required=True))
+    if post.is_note or post.article_title:
+        await _complete_longform(fetcher, post)
+    fetcher.pages.clear()
+    return post
+
+
+async def fetch_photo(url: str, *, variant: str = "medium") -> tuple[bytes, str]:
+    """(byte ảnh, đuôi file) của ảnh đính kèm bài X: chỉ ``https://pbs.twimg.com/media/``,
+    bản ``variant`` (small 680px, medium 1200px), tối đa PHOTO_MAX_BYTES."""
+    parts = urlsplit(url or "")
+    if (
+        parts.scheme != "https"
+        or parts.hostname != _PHOTO_HOST
+        or not parts.path.startswith("/media/")
+    ):
+        raise XReaderError("link ảnh không phải ảnh bài X")
+    ext = os.path.splitext(parts.path)[1].lower()
+    if ext not in {".jpg", ".jpeg", ".png", ".webp"}:
+        ext = ".jpg"
+    try:
+        status, ctype, body = await _fetch(
+            f"https://{_PHOTO_HOST}{parts.path}",
+            params={"name": variant},
+            headers={"User-Agent": _USER_AGENT, "Accept": "image/*"},
+            timeout_sec=PHOTO_TIMEOUT_SEC,
+            max_bytes=PHOTO_MAX_BYTES + 1,
+        )
+    except httpx.HTTPError as exc:
+        raise XReaderError(f"tải ảnh lỗi ({type(exc).__name__})") from exc
+    if status != 200 or not body:
+        raise XReaderError(f"tải ảnh lỗi (HTTP {status})")
+    if len(body) > PHOTO_MAX_BYTES:
+        raise XReaderError("ảnh lớn quá")
+    if ctype and not ctype.lower().startswith("image/"):
+        raise XReaderError("link không trả ảnh")
+    return body, ext
+
+
+def thread_markdown(thread: Thread) -> str:
+    """Thread dạng Markdown để lưu kho rag/ (không cắt, mỗi bài 1 mục)."""
+    first = thread.posts[0]
+    who = f"{first.name} (@{first.author})" if first.name else f"@{first.author}"
+    lines = [f"Tác giả: {who}"]
+    if first.created_at is not None:
+        lines.append(f"Đăng lúc: {first.created_at.astimezone(VN_TZ):%H:%M %d/%m/%Y}")
+    lines.append(f"Link: {thread.url}")
+    parts = ["\n".join(lines)]
+    parts += [f"Đang trả lời @{c.author}: {_norm(c.body)}" for c in thread.context]
+    total = len(thread.posts)
+    for index, post in enumerate(thread.posts, 1):
+        body = post.body.strip() or "(bài không có chữ)"
+        if post.quote is not None:
+            body += f"\n\n> Trích dẫn @{post.quote.author}: {_norm(post.quote.body)}"
+        heading = f"## Bài {index}/{total}" if total > 1 else "## Nội dung"
+        parts.append(f"{heading}\n\n{body}")
+    parts += thread_notes(thread)
+    return "\n\n".join(parts)

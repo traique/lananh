@@ -11,6 +11,15 @@ Quy ước:
 - Tăng Y khi có tính năng mới, Z khi chỉ sửa lỗi, X khi thay đổi lớn làm đổi cách dùng cũ.
 - Các bản 0.x được đánh số lại sau, gom theo các PR đã merge (#1 - #46).
 
+## 1.10.0 - 2026-12-02
+
+- Nhắn "đọc ảnh <link X>" (hoặc "đọc ảnh bài này" ngay sau khi em vừa đọc bài X): em đọc chữ
+  và số liệu trong tối đa 3 ảnh của bài, hợp với ảnh bảng điểm, biểu đồ hay đăng trên X.
+- Chủ bot nhắn "lưu vào kho <link X>": em lưu cả thread vào kho kiến thức, sau đó hỏi /rag
+  là tra lại được.
+- Bản tin AI (/tinai) đọc thêm bài gốc trên X mà AI News nhắc tới, viết từ chữ gốc của người
+  đăng và có link từng bài ở cuối.
+
 ## 1.9.0 - 2026-12-02
 
 - Đọc được link X (Twitter): dán link là em gửi nguyên văn cả thread của tác giả, kể cả bài

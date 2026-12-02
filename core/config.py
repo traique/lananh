@@ -440,6 +440,10 @@ AI_NEWS_HOUR_VN = max(0, min(23, _env_int("AI_NEWS_HOUR_VN", 8)))
 AI_NEWS_MINUTE_VN = max(0, min(59, _env_int("AI_NEWS_MINUTE_VN", 30)))
 AI_NEWS_SOURCES = os.getenv("AI_NEWS_SOURCES", "").strip()
 AI_NEWS_PAPERS = max(1, min(10, _env_int("AI_NEWS_PAPERS", 5)))
+# Số bài gốc trên X (bản tóm tắt AI News dẫn) đọc thêm cho bản tin AI; 0 = tắt.
+AI_NEWS_X_POSTS = max(0, min(5, _env_int("AI_NEWS_X_POSTS", 3)))
+# Số ảnh tối đa AI đọc khi người dùng nhờ "đọc ảnh" 1 bài/thread X (services/x_chat.py).
+X_IMAGE_MAX = max(1, min(4, _env_int("X_IMAGE_MAX", 3)))
 # Tin ngắn kiểu "cafe 45k", "đổ xăng 1tr2" được ghi chi tiêu bằng code (không tốn AI);
 # false = chỉ ghi khi nói rõ "ghi chi tiêu ..." (router AI) hoặc /chitieu.
 EXPENSE_CHAT_CAPTURE = _env_bool("EXPENSE_CHAT_CAPTURE", True)

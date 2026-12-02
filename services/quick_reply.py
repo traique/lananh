@@ -10,8 +10,8 @@ Cổng chạy đúng thứ tự, cổng đầu tiên trả lời thì dừng (No
 - Cổng GHI (``stage=WRITE``, bỏ qua ở lượt chỉ đọc như chữ chép từ tin thoại):
   "ghi nhớ"/"bỏ" ngay sau câu hỏi duyệt cách trả lời, lệnh / (danh mục + lệnh kênh -
   chỉ Zalo/Zoom, Telegram có CommandHandler riêng), "hoãn 10p"/"xong" sau tin nhắc,
-  tác vụ định kỳ, danh mục bằng lời, chi tiêu, bữa ăn.
-- Cổng ĐỌC: bài báo trong link, "có gì cần anh chú ý", lệnh từ câu tự nhiên
+  tác vụ định kỳ, danh mục bằng lời, chi tiêu, bữa ăn, "lưu vào kho <link X>".
+- Cổng ĐỌC: đọc ảnh bài X, bài báo / bài X trong link, "có gì cần anh chú ý", lệnh từ câu tự nhiên
   (services/nl_commands/), vàng/tỷ giá/xổ số, thời tiết, âm lịch.
 
 Câu trả lời nhanh vào lịch sử (services/conversation_log) theo ``kind`` của cổng để
@@ -39,6 +39,7 @@ from services import (
     style_approval,
     vn_daily_chat,
     weather_chat,
+    x_chat,
 )
 
 WRITE = "write"
@@ -145,7 +146,15 @@ async def _meal(turn: QuickTurn) -> str | None:
     return await nutrition_service.maybe_handle_chat(turn.user_id, turn.text)
 
 
+async def _x_save(turn: QuickTurn) -> str | None:
+    return await x_chat.maybe_save(turn.user_id, turn.text)
+
+
 # ─── Cổng chỉ đọc ───────────────────────────────────────────────────────────
+
+
+async def _x_images(turn: QuickTurn) -> str | None:
+    return await x_chat.maybe_read_images(turn.user_id, turn.text)
 
 
 async def _article(turn: QuickTurn) -> str | None:
@@ -209,6 +218,8 @@ GATES: tuple[Gate, ...] = (
     Gate("portfolio_natural", conversation_log.KIND_PORTFOLIO, _portfolio_natural, WRITE),
     Gate("expense", conversation_log.KIND_EXPENSE, _expense, WRITE),
     Gate("meal", conversation_log.KIND_MEAL, _meal, WRITE),
+    Gate("x_save", conversation_log.KIND_ARTICLE, _x_save, WRITE),
+    Gate("x_images", conversation_log.KIND_VISION, _x_images),
     Gate("article", conversation_log.KIND_ARTICLE, _article, after=_remember_article),
     Gate("attention", conversation_log.KIND_DAILY, _attention),
     Gate("nl_command", conversation_log.KIND_COMMAND, _nl_command),

@@ -147,21 +147,31 @@ def is_news_url(url: str) -> bool:
     return any(host == h or host.endswith(f".{h}") for h in NEWS_HOSTS)
 
 
-def find_request(text: str) -> tuple[str, str | int] | None:
-    """("url", link) | ("number", n) nếu tin nhắn là yêu cầu đọc bài, ngược lại None."""
+def unwrap_links(text: str) -> str:
+    """Kênh chat bọc link kèm chữ hiển thị: <url|chữ>, [chữ](url), <url> -> url."""
     text = (text or "").strip()
-    # Kênh chat bọc link kèm chữ hiển thị: <url|chữ>, [chữ](url), <url> -> url.
     text = re.sub(r"<(https?://[^|>\s]+)\|[^>]*>", r"\1", text)
     text = re.sub(r"\[[^\]]*\]\((https?://[^)\s]+)\)", r"\1", text)
-    text = re.sub(r"<(https?://[^>\s]+)>", r"\1", text)
+    return re.sub(r"<(https?://[^>\s]+)>", r"\1", text)
+
+
+def find_links(text: str) -> tuple[list[str], str]:
+    """(các link trong câu đã gỡ lớp bọc của kênh, phần chữ còn lại)."""
+    text = unwrap_links(text)
+    urls = [u.rstrip(".,;!?") for u in _URL_RE.findall(text)]
+    return urls, re.sub(r"\s+", " ", _URL_RE.sub(" ", text)).strip()
+
+
+def find_request(text: str) -> tuple[str, str | int] | None:
+    """("url", link) | ("number", n) nếu tin nhắn là yêu cầu đọc bài, ngược lại None."""
+    text = unwrap_links(text)
     match = _READ_NUMBER_RE.match(text)
     if match:
         return "number", int(match.group(1))
-    urls = [u.rstrip(".,;!?") for u in _URL_RE.findall(text)]
+    urls, rest = find_links(text)
     news = [u for u in urls if is_news_url(u) or x_reader.is_x_url(u)]
     if len(news) != 1 or len(urls) != 1:
         return None
-    rest = re.sub(r"\s+", " ", _URL_RE.sub(" ", text)).strip()
     if not _READ_ONLY_RE.match(rest):
         return None
     return "url", news[0]

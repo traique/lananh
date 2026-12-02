@@ -167,6 +167,8 @@ Thoại, ảnh, tài liệu:
 | `NL_COMMANDS_ENABLED` / `NL_COMMANDS_LLM` | 1 / 1 | Hỏi tự nhiên thay cho lệnh: 0 = tắt hẳn / 0 = chỉ mẫu câu bằng code, không thêm lệnh vào router tool |
 | `NUTRITION_NL` / `NUTRITION_AI_ESTIMATE` | 0 / 0 | `/an`: 1 = ghi bữa ăn từ câu tự nhiên rất rõ; 1 = món lạ ước lượng kcal bằng 1 lượt AI |
 | `VISION_QA_ENABLED` / `PHOTO_NO_CAPTION_MODE` | 1 / `prompt` | Ảnh kèm câu hỏi được trả lời về ảnh; ảnh không caption: `prompt` hoặc `describe` |
+| `X_IMAGE_MAX` | 3 | Số ảnh tối đa AI đọc khi nhờ "đọc ảnh <link X>" (1-4) |
+| `AI_NEWS_X_POSTS` | 3 | Số bài gốc trên X (AI News dẫn) đọc thêm cho bản tin `/tinai`; 0 = tắt |
 | `DOCUMENT_QA_ENABLED` / `DOCUMENT_MAX_BYTES` | 1 / 5242880 | Đọc PDF/TXT/MD/DOCX; trần file (64 KB-8 MB) |
 | `DOCUMENT_MAX_CHARS` | 40000 | Trần ký tự chữ tách từ TXT/DOCX mỗi lượt hỏi (2000-200000) |
 | `OPENROUTER_PDF_ENGINE` | `cloudflare-ai` | Engine miễn phí cho PDF dự phòng qua OpenRouter; giá trị khác hoặc trống = tắt đường này |
