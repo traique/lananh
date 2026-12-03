@@ -11,6 +11,16 @@ Quy ước:
 - Tăng Y khi có tính năng mới, Z khi chỉ sửa lỗi, X khi thay đổi lớn làm đổi cách dùng cũ.
 - Các bản 0.x được đánh số lại sau, gom theo các PR đã merge (#1 - #46).
 
+## 1.10.0 - 2026-12-03
+
+- Theo dõi nhóm và kênh Telegram (kể cả riêng tư) bằng chính tài khoản Telegram của anh:
+  /nhomtl xem các nhóm/kênh đang ở, /themnhomtl <số> để theo dõi (kênh công khai chưa tham
+  gia thì /themnhomtl @tênkênh), /xoanhomtl để bỏ.
+- /dangnoitl <tên> xem nguyên văn tin hôm nay, /tongkettl <tên> [24h|7d|homnay|homqua] tổng
+  kết bằng AI như /tongket nhóm Zalo. Gõ được từ Telegram, Zalo và Zoom, chỉ chủ bot dùng được.
+- Bot chỉ đọc: không gửi tin, không tham gia nhóm, không đánh dấu đã đọc. Cần cài đặt 1 lần
+  (docs/telegram-nhom.md).
+
 ## 1.9.0 - 2026-12-03
 
 - Bản tin AI (/tinai) có thêm phần "Cộng đồng đang bàn": tin AI được bàn nhiều nhất trên

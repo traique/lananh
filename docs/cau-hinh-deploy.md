@@ -183,6 +183,14 @@ Telegram và gateway Zalo:
 | `ZALO_OUTBOX_MAX_PER_HOUR` | 60 | Tin outbox mỗi giờ của tài khoản bot; vượt thì hoãn, không bỏ (0 = không giới hạn) |
 | `ZALO_PRESENCE_EVENTS` | 1 | "Đang soạn tin", "đã xem", 👌 khi tin phải chờ (0 = tắt hết) |
 
+Đọc nhóm/kênh Telegram bằng tài khoản chủ bot (`/nhomtl`, `/dangnoitl`, `/tongkettl`;
+cách lấy giá trị: [docs/telegram-nhom.md](telegram-nhom.md)). Thiếu 1 trong 3 biến = tắt:
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `TELEGRAM_USER_API_ID` / `TELEGRAM_USER_API_HASH` | (trống) | `api_id` (số) và `api_hash` của app tạo ở my.telegram.org |
+| `TELEGRAM_USER_SESSION` | (trống) | Chuỗi phiên sinh bằng `scripts/telegram_login.py` trên máy mình; toàn quyền tài khoản, không gửi ai |
+
 Giám sát, gom lỗi, sao lưu, dọn dữ liệu:
 
 | Biến | Mặc định | Ý nghĩa |

@@ -414,6 +414,13 @@ services:
         sync: false
       - key: ZOOM_ACCOUNT_ID
         sync: false
+      # Đọc nhóm/kênh Telegram bằng tài khoản chủ bot (/nhomtl...; docs/telegram-nhom.md).
+      - key: TELEGRAM_USER_API_ID
+        sync: false
+      - key: TELEGRAM_USER_API_HASH
+        sync: false
+      - key: TELEGRAM_USER_SESSION
+        sync: false
       # Facebook Page publishing (Zalo -> duyệt -> đăng Facebook Page).
       # Page mặc định ("default" khi dùng /fb_pages):
       - key: FACEBOOK_PAGE_ID

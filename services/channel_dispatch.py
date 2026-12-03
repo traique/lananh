@@ -50,6 +50,9 @@ class DispatchHandlers:
     save_cached: Callable[[str, str, str, dict], Awaitable[None]]
     facebook: Callable[[str, str], Awaitable[ChannelResult | None]] | None = None
     group: Callable[[str, str], Awaitable[ChannelResult | None]] | None = None
+    # Nhóm/kênh Telegram của chủ bot (channels/telegram_groups.maybe_handle_for): nhận
+    # (user_id, text), tự kiểm chủ bot; không phụ thuộc tài khoản Zalo.
+    telegram: Callable[[int, str], Awaitable[ChannelResult | None]] | None = None
     chunk: Callable[[list[str]], list[str]] = field(default=lambda messages: list(messages))
     # Zalo: cắt tin KÈM styles zca-js (channels/zalo_text.zalo_rich_chunks) - có thì
     # dùng thay ``chunk``, payload có thêm "styles" (cùng chỉ số với messages).
@@ -159,6 +162,10 @@ async def _dispatch(req: DispatchRequest, h: DispatchHandlers) -> dict[str, Any]
                 return cached
             if req.is_admin and req.command_account_id and h.group is not None:
                 result = await h.group(req.command_account_id, text)
+            # /nhomtl, /dangnoitl, /tongkettl...: người không phải chủ bot nhận None rồi
+            # bảng lệnh trả "Lệnh này chỉ dành cho chủ bot.".
+            if result is None and h.telegram is not None:
+                result = await h.telegram(req.user_id, text)
             if result is None:
                 # Task con huỷ được bằng /huy (services/concurrency.py). Bị huỷ thì
                 # trả câu "em dừng rồi" như 1 kết quả bình thường: cache vẫn ghi để

@@ -18,6 +18,7 @@ import messages as messages_module
 from channels import (
     facebook_intake,
     facebook_repository,
+    telegram_groups,
     zalo_repository,
     zalo_session,
     zalo_users,
@@ -501,6 +502,7 @@ async def _receive_paired_text(
                 save_cached=idempotency.save_zalo_response,
                 facebook=maybe_handle_facebook_command,
                 group=maybe_handle_group_command,
+                telegram=telegram_groups.maybe_handle_for,
                 chunk=_zalo_chunks,
                 rich_chunk=zalo_rich_chunks,
                 turn=assistant_turn,

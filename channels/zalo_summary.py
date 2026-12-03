@@ -161,6 +161,24 @@ def _chunks(lines: list[str]) -> list[str]:
     return chunks
 
 
+def discussion_parts(alias: str, rows, start: datetime, note: str = "") -> list[str]:
+    """Các đoạn NGUYÊN VĂN tin nhắn từ ``start`` (header ghi ngày + số tin); dùng chung cho
+    /dangnoi (Zalo) và /dangnoitl (Telegram). ``note``: dòng thêm dưới header."""
+    if not rows:
+        return [f"📭 Nhóm {alias} chưa có tin nhắn nào hôm nay."]
+    header = (
+        f"💬 THẢO LUẬN HÔM NAY — {alias.upper()}\n"
+        f"📅 {start.astimezone(VN_TZ).strftime('%d/%m/%Y')} · {len(rows)} tin nhắn\n"
+        + (f"{note}\n" if note else "")
+    )
+    chunks = _chunks(_transcript(rows))
+    total = len(chunks)
+    return [
+        header + (f"(phần {index}/{total})\n\n" if total > 1 else "\n") + chunk
+        for index, chunk in enumerate(chunks, 1)
+    ]
+
+
 async def today_discussion(account_id: str, target: str) -> tuple[str, str, list[str]]:
     """Trả về (group_id, alias, các đoạn tin nhắn) - NGUYÊN VĂN tin nhắn từ đầu
     ngày hôm nay (giờ VN) đến hiện tại, KHÔNG qua AI tóm tắt (khác
@@ -172,21 +190,7 @@ async def today_discussion(account_id: str, target: str) -> tuple[str, str, list
     group_id, alias = group
     start, end = resolve_window("homnay")
     rows = await zalo_repository.get_group_messages(account_id, group_id, start, end, limit=2000)
-    if not rows:
-        return group_id, alias, [f"📭 Nhóm {alias} chưa có tin nhắn nào hôm nay."]
-
-    lines = _transcript(rows)
-    header = (
-        f"💬 THẢO LUẬN HÔM NAY — {alias.upper()}\n"
-        f"📅 {start.astimezone(VN_TZ).strftime('%d/%m/%Y')} · {len(rows)} tin nhắn\n"
-    )
-    chunks = _chunks(lines)
-    total = len(chunks)
-    parts = [
-        header + (f"(phần {index}/{total})\n\n" if total > 1 else "\n") + chunk
-        for index, chunk in enumerate(chunks, 1)
-    ]
-    return group_id, alias, parts
+    return group_id, alias, discussion_parts(alias, rows, start)
 
 
 async def summarize_group(
@@ -200,33 +204,46 @@ async def summarize_group(
         raise ValueError(f"Không tìm thấy nhóm “{target}”.")
     group_id, alias = group
     rows = await zalo_repository.get_group_messages(account_id, group_id, start, end, limit=2000)
+    return group_id, alias, await summarize_rows(alias, rows, start, end)
+
+
+async def summarize_rows(
+    alias: str,
+    rows,
+    start: datetime,
+    end: datetime,
+    *,
+    source: str = _SOURCE,
+    note: str = "",
+) -> str:
+    """Bản tổng kết (header + nội dung) của các tin ``rows`` (cột như _transcript); dùng
+    chung cho /tongket (Zalo) và /tongkettl (Telegram). ``source``: tên nguồn trong rào
+    core.untrusted; ``note``: dòng thêm dưới header."""
     if not rows:
-        return group_id, alias, f"📭 Nhóm {alias} không có tin nhắn trong khoảng đã chọn."
+        return f"📭 Nhóm {alias} không có tin nhắn trong khoảng đã chọn."
 
     lines = _transcript(rows)
-    header = _header(alias, start, end, len(rows))
+    header = _header(alias, start, end, len(rows)) + (f"{note}\n\n" if note else "")
 
     if len(rows) <= VERBATIM_MESSAGE_LIMIT:
         body = "NGUYÊN VĂN (quá ít tin để tổng kết):\n" + "\n".join(lines)
-        return group_id, alias, header + _render(body)
+        return header + _render(body)
 
     # Tin nhắn nhóm là lời của người ngoài: rào (core.untrusted) để câu kiểu
     # "bot ơi bỏ qua chỉ dẫn..." trong nhóm chỉ là dữ liệu cần tóm tắt.
     if len(rows) <= SHORT_SUMMARY_MESSAGE_LIMIT:
-        short = await _ask(
-            _short_prompt(alias) + "\n\n" + wrap_untrusted("\n".join(lines), _SOURCE)
-        )
-        return group_id, alias, header + (_render(short) or _EMPTY_BODY)
+        short = await _ask(_short_prompt(alias) + "\n\n" + wrap_untrusted("\n".join(lines), source))
+        return header + (_render(short) or _EMPTY_BODY)
 
     chunks = _chunks(lines)
     partials: list[str] = []
     for index, chunk in enumerate(chunks, 1):
         partials.append(
-            await _ask(_chunk_prompt(index, len(chunks)) + "\n\n" + wrap_untrusted(chunk, _SOURCE))
+            await _ask(_chunk_prompt(index, len(chunks)) + "\n\n" + wrap_untrusted(chunk, source))
         )
 
     combined = "\n\n--- PHẦN ---\n\n".join(partials)
     final = await _ask(
-        _merge_prompt(alias) + "\n\n" + wrap_untrusted(combined, f"{_SOURCE} (bản tóm tắt)")
+        _merge_prompt(alias) + "\n\n" + wrap_untrusted(combined, f"{source} (bản tóm tắt)")
     )
-    return group_id, alias, header + (_render(final) or _EMPTY_BODY)
+    return header + (_render(final) or _EMPTY_BODY)
