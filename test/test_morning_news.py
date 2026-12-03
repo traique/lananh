@@ -676,3 +676,70 @@ async def test_hai_luot_tintuc_cung_luc_khong_mat_link_cua_nhau(monkeypatch):
     )
     saved = json.loads(store[morning_news._RECENT_KEY])["2026-11-16"]
     assert sorted(saved) == ["https://a.vn/1", "https://a.vn/2"]
+
+
+@pytest.mark.asyncio
+async def test_cung_chuyen_o_nhieu_bao_chi_giu_1_tin_va_ghi_so_bao_cung_dua(monkeypatch):
+    import json
+    from datetime import datetime, timedelta
+
+    from services import article_reader
+
+    vne = "https://vnexpress.net/rss/kinh-doanh.rss"
+    tuoitre = "https://tuoitre.vn/rss/kinh-doanh.rss"
+    monkeypatch.setattr(config, "MORNING_NEWS_RSS_FEEDS", [vne, tuoitre])
+    feeds = {
+        vne: "[Feed: VnE]\n1. Ngân hàng Nhà nước giữ nguyên lãi suất điều hành\n"
+        "https://vnexpress.net/lai-suat.html\n\n"
+        "2. Giá vàng miếng SJC lập đỉnh mới 160 triệu đồng\nhttps://vnexpress.net/vang.html",
+        tuoitre: "[Feed: TT]\n1. Vàng miếng SJC lập kỷ lục 160 triệu đồng mỗi lượng\n"
+        "https://tuoitre.vn/vang-sjc.htm\n\n"
+        "2. Xuất khẩu gạo tháng 11 vượt kế hoạch cả năm\nhttps://tuoitre.vn/gao.htm",
+    }
+    now = datetime.now(morning_news._VN_TZ)
+    yesterday = (now - timedelta(days=1)).date().isoformat()
+    await db.set_setting(
+        morning_news._RECENT_TITLES_KEY,
+        json.dumps({yesterday: ["Ngân hàng Nhà nước tiếp tục giữ nguyên lãi suất điều hành"]}),
+    )
+    prompts: list[str] = []
+
+    async def fake_read_rss(url, **kwargs):
+        return feeds[url]
+
+    async def fake_ask(prompt, **_):
+        prompts.append(prompt)
+        if len(prompts) == 1:
+            return SimpleNamespace(text="IMPORTANT_IDS: F1I2,F2I2")
+        return SimpleNamespace(
+            text="Vàng miếng SJC lập đỉnh mới và xuất khẩu gạo vượt kế hoạch là hai tin kinh "
+            "tế đáng chú ý sáng nay, anh xem nhanh bên dưới nhé (bài 1)."
+        )
+
+    async def no_article(url):
+        raise article_reader.ArticleError("không đọc được")
+
+    monkeypatch.setattr(web_reader, "read_rss", fake_read_rss)
+    monkeypatch.setattr(orchestrator, "ask", fake_ask)
+    monkeypatch.setattr(article_reader, "read_article", no_article)
+    digest = await morning_news.build_digest()
+
+    selection = prompts[0]
+    assert "lập kỷ lục 160" not in selection  # bản Tuổi Trẻ của cùng chuyện bị gộp
+    assert (
+        "[ID:F1I2] Giá vàng miếng SJC lập đỉnh mới 160 triệu đồng (VnExpress, 2 báo cùng đưa)"
+        in (selection)
+    )
+    assert "(VnExpress, giống tin đã đưa hôm trước)" in selection  # lãi suất: đánh dấu, không bỏ
+    # Chuyện nhiều báo đưa lên đầu, tin giống hôm trước xuống cuối.
+    order = [selection.index(f"[ID:{i}]") for i in ("F1I2", "F2I2", "F1I1")]
+    assert order == sorted(order)
+    assert "tuoitre.vn/vang-sjc" not in digest
+    titles = json.loads(await db.get_setting(morning_news._RECENT_TITLES_KEY))
+    # Model chọn 2 tin, code bù cho đủ (_MIN_ITEMS) bằng tin còn lại - kể cả tin đã đánh dấu.
+    assert titles[now.date().isoformat()] == [
+        "Giá vàng miếng SJC lập đỉnh mới 160 triệu đồng",
+        "Xuất khẩu gạo tháng 11 vượt kế hoạch cả năm",
+        "Ngân hàng Nhà nước giữ nguyên lãi suất điều hành",
+    ]
+    assert yesterday in titles

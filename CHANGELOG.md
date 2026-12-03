@@ -11,6 +11,17 @@ Quy ước:
 - Tăng Y khi có tính năng mới, Z khi chỉ sửa lỗi, X khi thay đổi lớn làm đổi cách dùng cũ.
 - Các bản 0.x được đánh số lại sau, gom theo các PR đã merge (#1 - #46).
 
+## 1.9.0 - 2026-12-03
+
+- Bản tin AI (/tinai) có thêm phần "Cộng đồng đang bàn": tin AI được bàn nhiều nhất trên
+  Hacker News 24 giờ qua, kèm số điểm và link thảo luận.
+- Bản tin AI không còn lặp 1 bài báo 2-3 lần (Hugging Face, alphaXiv, arXiv): mỗi bài 1 lần,
+  ghi "cũng có trên ...", bài nhiều nguồn cùng đưa được xếp lên đầu.
+- Bản tin sáng: cùng 1 chuyện ở nhiều báo chỉ còn 1 tin, chuyện nhiều báo cùng đưa được ưu
+  tiên; tin giống tin đã đưa hôm trước chỉ được chọn khi có diễn biến mới.
+- Tra web khi chat: kết quả nhiều cách hỏi cùng tìm ra được ưu tiên; hỏi về 1 mã hay 1 sản
+  phẩm cụ thể (FPT, iPhone, VN-Index...) thì bỏ kết quả lạc sang đối tượng khác.
+
 ## 1.8.0 - 2026-12-02
 
 - /gia tra được giá ở 1 nơi bán: ghi tên cửa hàng ở đầu hoặc cuối câu, có dấu, không dấu,

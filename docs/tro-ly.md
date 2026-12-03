@@ -103,6 +103,12 @@ Tài liệu chính: [README.md](../README.md).
   cao qua Jina Reader cho câu hỏi cần số liệu chính xác (giá, tin tức) -
   xem `services/web_search.py`. Tavily tắt hoặc lỗi thì provider tự tra web (mục
   dưới).
+- Kết quả nhiều biến thể gộp theo Reciprocal Rank Fusion (link nhiều biến thể cùng tìm ra
+  lên đầu, so link đã bỏ `utm_*`/`www.`). Câu hỏi có đối tượng rõ - mã viết hoa (FPT, SJC,
+  VN30, S26) hoặc tên viết hoa giữa từ (iPhone, OpenAI, VN-Index) - thì kết quả không nhắc
+  đối tượng đó bị bỏ trước khi xét đủ nguồn; còn ít hơn 2 nguồn thì provider tự tra web.
+  Chữ Hoa Đầu Từ ("Samsung"), câu toàn chữ thường/chữ hoa, "AI", "TP.HCM" không tính
+  (không chắc thì không lọc). Hai ý lấy từ last30days-skill (MIT).
 - Ảnh: viết prompt tạo ảnh, hỏi đáp về ảnh, đọc hoá đơn (mục "Tin thoại, ảnh, tài
   liệu, vị trí").
 - Thống kê lượt gọi AI theo user/kênh và theo model (`/thongke` trên chat, hoặc trang `/admin`).
@@ -873,7 +879,7 @@ Telegram chỉ còn 18 lệnh hay dùng; mọi lệnh khác vẫn gõ được.
 | `/rag <câu hỏi>` | Tra cứu kiến thức trong các file `.md` của thư mục `rag/` (tìm theo từ khóa, AI diễn giải kèm nguồn; chỉ admin trên Zalo/Zoom) |
 | `/ragxuly <file>` | Dọn file md OCR trong `rag/` (gộp dòng ngắt, bỏ số trang, AI thêm heading; backup bản gốc vào `rag/_goc/`; chỉ admin trên Zalo/Zoom) |
 | `/bangtinsang` (hoặc `/bantinsang`) | Gửi ngay bản tin RSS buổi sáng tới Zalo + Zoom (chỉ admin; bình thường tự gửi 8h) |
-| `/tinai [moi\|gui]` | Bản tin AI từ nguồn gốc (AI News, Hugging Face Papers, arXiv, alphaXiv, Artificial Analysis, The Batch) tại kênh đang gọi; `gui` phát Zalo + Zoom (chỉ admin; bình thường tự gửi 8h30) |
+| `/tinai [moi\|gui]` | Bản tin AI từ nguồn gốc (AI News, Hugging Face Papers, arXiv, alphaXiv, Artificial Analysis, The Batch, Hacker News) tại kênh đang gọi; `gui` phát Zalo + Zoom (chỉ admin; bình thường tự gửi 8h30) |
 | `/userouter9` | Thử lại 9Router provider (không nằm trong menu Telegram - menu tối đa 100 lệnh - nhưng vẫn gõ được) |
 | `/zoompair <jid> [tên]` | Cấp quyền 1 jid Zoom nói chuyện với bot |
 | `/zoomxoa` | Gỡ pairing Zoom hiện tại |
@@ -972,6 +978,12 @@ Lọc tin bằng code trước lượt AI chọn (không tốn thêm lượt AI)
 - Bỏ link trùng giữa các feed (bỏ `utm_*`, `fbclid`, `zarsrc`, `www.`, `/` cuối khi so)
   và tin đã lên bản tin 2 ngày trước (setting `morning_news:recent_urls`, tối đa 3
   ngày x 40 link). Toàn tin đã gửi thì vẫn dùng, không để trống bản tin.
+- Cùng 1 chuyện ở nhiều báo (khác link, tiêu đề gần giống - `services/story_cluster.py`:
+  bỏ dấu, bỏ từ chung chung, chung >= 3 từ và Jaccard >= 0,6) chỉ giữ 1 tin, ghi "N báo
+  cùng đưa" cho lượt AI chọn và xếp lên đầu. Tin giống tin đã lên bản tin những ngày trước
+  (setting `morning_news:recent_titles`, cùng trần với link) được ghi "giống tin đã đưa
+  hôm trước" và xuống cuối - không bỏ hẳn vì tin kiểu "giá vàng hôm nay" ngày nào cũng na
+  ná. Danh sách tin tất định (bản tin cá nhân, màn hình app) cũng gộp tin cùng chuyện.
 - Lời dặn chọn tin có thang giá trị: ưu tiên chính sách lớn, biến động thị trường, sự
   kiện ảnh hưởng rộng; bỏ tin đồn, PR, khuyến nghị mua bán, % gây sốc không mốc so
   sánh; sự việc đã xảy ra hơn dự báo.
@@ -1026,13 +1038,16 @@ tới nguồn gốc thay vì bản chuyển tải trên mạng xã hội:
 | alphaXiv | Jina Reader trang chủ | bài đang được bàn |
 | Artificial Analysis | Jina Reader trang chủ | bài phân tích mới, model vừa được đánh giá |
 | The Batch (Andrew Ng) | Jina Reader | số mới nhất trong tuần |
+| Hacker News | JSON `hn.algolia.com/api/v1/search` (không cần key) | tối đa 4 tin AI nhiều điểm nhất 24 giờ qua (từ 50 điểm, lọc tiêu đề theo từ khoá AI); link thảo luận code dựng từ mã số tin |
 
 LMArena (arena.ai) chặn bot kể cả qua Jina nên không có trong bản tin.
 
 - Code tải + bóc từng nguồn (mỗi nguồn 1 hạn chót, lỗi thì bỏ nguồn đó và ghi "Chưa đọc
   được"), gắn số "bài N" cho bài báo (Hugging Face nhiều upvote trước, alphaXiv, arXiv),
-  rồi MỘT lượt AI viết bản tin tiếng Việt theo 4 phần (tin chính, bài báo đáng đọc, xếp
-  hạng & phân tích, The Batch) từ dữ liệu đã rào (`core.untrusted`). Câu có con số không có
+  rồi MỘT lượt AI viết bản tin tiếng Việt theo 5 phần (tin chính, bài báo đáng đọc, cộng
+  đồng đang bàn, xếp hạng & phân tích, The Batch) từ dữ liệu đã rào (`core.untrusted`).
+  Cùng 1 bài báo ở nhiều nguồn (trùng mã arXiv hoặc tiêu đề gần giống) chỉ giữ 1 bản kèm
+  "cũng có trên ..." và lên đầu; tin Hacker News bàn đúng bài đó gộp vào bài (ghi số điểm). Câu có con số không có
   trong nguồn bị code bỏ; danh sách 🔗 LINK cuối bài do code ghi từ URL thật.
 - Bản tin hôm nay tổng hợp tối đa 1 lần (1 lượt AI/ngày), `/tinai` trả lại bản đó tại kênh
   đang gọi (chủ bot, admin Zalo); `/tinai moi` làm lại; `/tinai gui` phát ngay Zalo + Zoom.

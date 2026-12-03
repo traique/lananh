@@ -84,3 +84,14 @@ URL Source: https://arena.ai/leaderboard/text
 Markdown Content:
 ## Performing security verification
 """
+
+# hn.algolia.com/api/v1/search?tags=story (khảo sát 03/12/2026): xếp theo điểm, có thêm
+# _highlightResult (bỏ ở đây). Tin 1 không phải AI; tin 3 link tới bài arXiv của mẫu HF
+# (NL2Repo-Pro, 2611.38050); tin 4 ít điểm; tin 5 thiếu objectID.
+HN_JSON = """{"hits": [
+ {"objectID": "46100001", "title": "NSA advises immediate transition to post-quantum cryptography", "url": "https://www.nsa.gov/x", "points": 1682, "num_comments": 610, "created_at_i": 1796180000},
+ {"objectID": "46100002", "title": "Anthropic and OpenAI should release their secret internal models", "url": "https://example.com/internal-models", "points": 567, "num_comments": 312, "created_at_i": 1796170000},
+ {"objectID": "46100003", "title": "NL2Repo-Pro: can coding agents build a whole library?", "url": "https://arxiv.org/abs/2611.38050v2", "points": 240, "num_comments": 95, "created_at_i": 1796160000},
+ {"objectID": "46100004", "title": "Show HN: My weekend LLM toy", "url": "https://example.com/toy", "points": 12, "num_comments": 3, "created_at_i": 1796150000},
+ {"title": "GPT without an id", "points": 300, "num_comments": 1}
+], "nbHits": 5}"""
