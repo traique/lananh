@@ -192,7 +192,15 @@ async def test_search_web_runs_multi_query_in_parallel_and_merges(monkeypatch):
 @pytest.mark.asyncio
 async def test_search_web_deep_read_appends_extracted_facts(monkeypatch):
     async def fake_tavily(*args, **kwargs):
-        return _response(["a.vn", "b.vn"])
+        response = _response(["a.vn", "b.vn"])
+        return tavily_client.TavilySearchResponse(
+            query=response.query,
+            answer="",
+            results=tuple(
+                tavily_client.TavilyResult(r.title, r.url, f"Giá cổ phiếu VNM: {r.content}")
+                for r in response.results
+            ),
+        )
 
     async def fake_read_url(url):
         return f"Nội dung đầy đủ của {url} với nhiều số liệu."
@@ -287,3 +295,95 @@ async def test_maybe_search_passes_user_id_into_rewrite(monkeypatch):
 )
 def test_search_intent_gate_khong_bat_nham_cau_tam_su(text, expected):
     assert web_search.looks_like_search_question(text) is expected
+
+
+def _result(url: str, title: str = "", content: str = "nội dung") -> tavily_client.TavilyResult:
+    return tavily_client.TavilyResult(title=title or url, url=url, content=content)
+
+
+def test_merge_xep_hang_rrf_link_nhieu_query_cung_tim_len_dau_va_so_link_chuan_hoa():
+    resp_a = tavily_client.TavilySearchResponse(
+        query="q1",
+        answer="",
+        results=(
+            _result("https://a.vn/1"),
+            _result("https://www.b.vn/2?utm_source=x"),
+            _result("https://c.vn/3"),
+        ),
+    )
+    resp_b = tavily_client.TavilySearchResponse(
+        query="q2",
+        answer="",
+        results=(_result("https://d.vn/4"), _result("https://b.vn/2/")),
+    )
+
+    merged = web_search._merge_tavily_responses("q1", [resp_a, resp_b])
+
+    # b.vn/2 hạng 2 ở cả 2 query (cùng bài, khác utm/www//) vượt a.vn/1 chỉ hạng 1 ở q1.
+    assert [r.url for r in merged.results] == [
+        "https://www.b.vn/2?utm_source=x",
+        "https://a.vn/1",
+        "https://d.vn/4",
+        "https://c.vn/3",
+    ]
+    scores = [r.score for r in merged.results]
+    assert scores == sorted(scores, reverse=True) and scores[0] == round(2 / 62, 6)
+
+
+def test_thuc_the_cua_truy_van_chi_lay_ma_va_ten_hoa_giua_tu():
+    assert web_search.query_entities("giá cổ phiếu FPT hôm nay ở TP.HCM") == {"fpt"}
+    assert web_search.query_entities("iPhone 17 với Galaxy S26 giá bao nhiêu") == {
+        "iphone",
+        "s26",
+    }
+    assert web_search.query_entities("VN-Index hôm nay thế nào") == {"vn-index"}
+    # Chữ Hoa Đầu Từ, câu toàn chữ thường hay toàn chữ hoa: không đoán, không lọc.
+    assert web_search.query_entities("Samsung ra mắt gì ở Đà Nẵng") == frozenset()
+    assert web_search.query_entities("giá vàng hôm nay") == frozenset()
+    assert web_search.query_entities("GIÁ VÀNG SJC HÔM NAY") == frozenset()
+    assert web_search.query_entities("tin AI mới nhất về OpenAI") == {"openai"}
+
+
+def test_loc_ket_qua_khong_nhac_thuc_the():
+    response = tavily_client.TavilySearchResponse(
+        query="q",
+        answer="",
+        results=(
+            _result("https://a.vn/fpt-lai-ky-luc", "Lợi nhuận quý 3"),
+            _result("https://b.vn/x", "Cổ phiếu VNM tăng", "VNM và thị trường"),
+            _result("https://c.vn/y", "Tin nhanh", "Chỉ số vn index và mã Fpt hôm nay"),
+            _result("https://d.vn/z", "FPTShop giảm giá", "Khuyến mãi"),
+        ),
+    )
+    kept = web_search.on_entity_results(response, "FPT hôm nay ra sao")
+    assert [r.url for r in kept.results] == ["https://a.vn/fpt-lai-ky-luc", "https://c.vn/y"]
+    assert web_search.on_entity_results(response, "chứng khoán hôm nay") is response
+    vn_index = web_search.on_entity_results(response, "VN-Index thế nào")
+    assert [r.url for r in vn_index.results] == ["https://c.vn/y"]
+
+
+@pytest.mark.asyncio
+async def test_tavily_lac_de_thi_khong_qua_cong_chat_luong(monkeypatch):
+    async def fake_tavily(*args, **kwargs):
+        return tavily_client.TavilySearchResponse(
+            query="q",
+            answer="",
+            results=(
+                _result("https://a.vn/1", "Cổ phiếu VNM tăng"),
+                _result("https://b.vn/2", "Cổ phiếu HPG giảm"),
+                _result("https://c.vn/3", "FPT lãi lớn"),
+            ),
+        )
+
+    monkeypatch.setattr(tavily_client, "search_results", fake_tavily)
+
+    result = await web_search.search_web("cổ phiếu FPT", fallback=False)
+    assert result.provider == "tavily-low-quality"  # chỉ 1 kết quả đúng đối tượng
+    assert "c.vn/3" in result.text and "a.vn/1" not in result.text
+
+    # Không kết quả nào nhắc thực thể: vẫn đưa bản đầy đủ làm tham khảo.
+    off = await web_search.search_web("cổ phiếu MWG", fallback=False)
+    assert off.provider == "tavily-low-quality" and "a.vn/1" in off.text
+
+    ok = await web_search.search_web("cổ phiếu hôm nay", fallback=False)
+    assert ok.provider == "tavily"

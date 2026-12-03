@@ -89,6 +89,11 @@ TELEGRAM = {
     "provider_commands.userouter9_cmd": ("userouter9",),
     "reminder_commands.ngaynho_cmd": ("ngaynho",),
     "reminder_commands.nhac_cmd": ("nhac",),
+    "telegram_group_commands.dangnoitl_cmd": ("dangnoitl",),
+    "telegram_group_commands.nhomtl_cmd": ("nhomtl",),
+    "telegram_group_commands.themnhomtl_cmd": ("themnhomtl",),
+    "telegram_group_commands.tongkettl_cmd": ("tongkettl",),
+    "telegram_group_commands.xoanhomtl_cmd": ("xoanhomtl",),
     "zalo_bridge_commands.dangnoi_cmd": ("dangnoi",),
     "zalo_bridge_commands.fb_boloc_cmd": ("fb_boloc",),
     "zalo_bridge_commands.fb_boqua_cmd": ("fb_boqua",),
@@ -315,6 +320,9 @@ CHAT_ROUTES = {
     "yenlang": "yenlang",
 }
 # fmt: on
+# Lệnh nhóm/kênh Telegram của chủ bot: chủ bot được channels/telegram_groups nhận ở nhánh
+# trước (channel_dispatch); tới bảng lệnh là người khác -> "Lệnh này chỉ dành cho chủ bot.".
+CHAT_OWNER_ONLY = frozenset({"nhomtl", "themnhomtl", "xoanhomtl", "dangnoitl", "tongkettl"})
 # Thành viên thường (không phải admin) nhận "Lệnh này chỉ dành cho admin.".
 CHAT_ADMIN_ONLY = frozenset(
     {
@@ -373,7 +381,7 @@ def test_bang_handler_telegram_khong_doi(telegram_app):
         ref: tuple(sorted(names)) for ref, names in TELEGRAM.items()
     }
     names = [name for group in registered.values() for name in group]
-    assert len(names) == len(set(names)) == 115
+    assert len(names) == len(set(names)) == 120
 
 
 def test_menu_va_mo_ta_lenh_telegram_khong_doi():
@@ -546,6 +554,8 @@ def _branch(result) -> str:
 def _expected(name: str, is_admin: bool, user_id: int, with_argument: bool) -> str:
     if name in CHAT_ADMIN_ONLY and not is_admin:
         return "admin_only"
+    if name in CHAT_OWNER_ONLY:
+        return "owner_only"
     branch = CHAT_ROUTES.get(name, "unsupported")
     if branch == "help":
         return "help:arg" if name == "help" and with_argument else "help"
@@ -559,7 +569,7 @@ async def test_bang_lenh_zalo_zoom_khong_doi(leaves):
     names = {"khonglenh"}
     for entry in catalog.ENTRIES:
         names.update((entry.name, *entry.aliases, *entry.chat_aliases))
-    assert set(CHAT_ROUTES) <= names and CHAT_ADMIN_ONLY <= names
+    assert set(CHAT_ROUTES) <= names and CHAT_ADMIN_ONLY | CHAT_OWNER_ONLY <= names
     mismatched = {}
     for name in sorted(names):
         for is_admin in (True, False):

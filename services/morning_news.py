@@ -37,11 +37,13 @@ Lọc tin trước khi đưa AI chọn (thuần code, không tốn lượt AI):
 """
 
 import asyncio
+import dataclasses
 import json
 import logging
 import re
 import time
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import NamedTuple
@@ -51,7 +53,7 @@ from zoneinfo import ZoneInfo
 from ai import orchestrator
 from core import alerts, config, memtrim, untrusted, urls
 from core import database as db
-from services import article_reader, web_reader
+from services import article_reader, story_cluster, web_reader
 
 logger = logging.getLogger(__name__)
 _VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -80,6 +82,8 @@ class _NewsItem:
     summary: str = ""  # mô tả ngắn trong RSS (dự phòng khi không đọc được bài)
     published: str = ""  # ngày đăng như feed ghi (chỉ để AI biết tin mới hay cũ)
     group: str = ""  # nhóm tin suy từ link feed (_feed_group)
+    coverage: int = 1  # số báo (nguồn khác nhau) cùng đưa chuyện này (_unique_stories)
+    repeat: bool = False  # giống tin đã lên bản tin những ngày trước (khác link)
 
 
 _GROUNDING = (
@@ -114,6 +118,8 @@ _SELECT_TASK = (
     "tin mới, ảnh hưởng rộng; giữ tin kinh tế/chứng khoán nếu có, kèm thời sự trong nước, "
     "quốc tế, công nghệ; mỗi tin một sự kiện khác nhau (không chọn 2 bài cùng một chuyện, vd "
     "2 bài giá vàng cùng ngày).\n"
+    'Tin ghi "N báo cùng đưa" là chuyện nhiều báo cùng đưa: thường đáng chú ý hơn. Tin ghi '
+    '"giống tin đã đưa hôm trước" chỉ chọn khi rõ là có diễn biến mới.\n'
     "Cách cân nhắc giá trị một tin:\n"
     "- Cao nhất: chính sách lớn (lãi suất, thuế, luật mới), thị trường biến động mạnh, sự "
     "kiện ảnh hưởng tới nhiều người hoặc cả nền kinh tế.\n"
@@ -185,6 +191,8 @@ _GROUP_MARKERS = (
 _DEFAULT_GROUP = "thời sự"
 # {ngày ISO: [khoá link]} của bản tin 3 ngày gần nhất - tin đã gửi hôm trước không lặp lại.
 _RECENT_KEY = "morning_news:recent_urls"
+# {ngày ISO: [tiêu đề]} cùng các tin đó: cùng chuyện mà đổi link thì được đánh dấu (không bỏ).
+_RECENT_TITLES_KEY = "morning_news:recent_titles"
 _RECENT_DAYS = 3
 _RECENT_PER_DAY = 40  # /tintuc gọi nhiều lần trong ngày: vẫn có trần
 _recent_lock = asyncio.Lock()
@@ -306,8 +314,12 @@ def _selection_list(items: list[_NewsItem]) -> str:
     để tin trùng/tin đã gửi hôm trước không còn trong prompt."""
     blocks = []
     for item in items:
-        meta = f"{item.source}, {item.published}" if item.published else item.source
-        block = f"[ID:{item.item_id}] {item.title} ({meta})"
+        meta = [item.source, item.published]
+        if item.coverage > 1:
+            meta.append(f"{item.coverage} báo cùng đưa")
+        if item.repeat:
+            meta.append("giống tin đã đưa hôm trước")
+        block = f"[ID:{item.item_id}] {item.title} ({', '.join(part for part in meta if part)})"
         blocks.append(f"{block}\n{item.summary}" if item.summary else block)
     return "\n\n".join(blocks)
 
@@ -467,9 +479,12 @@ def _select_important_items(
     return selected
 
 
-def _fresh_items(items: list[_NewsItem], sent_before: set[str]) -> list[_NewsItem]:
+def _fresh_items(
+    items: list[_NewsItem], sent_before: set[str], sent_titles: Iterable[str] = ()
+) -> list[_NewsItem]:
     """Bỏ link trùng giữa các feed (giữ bản ở feed đứng trước) và tin đã lên bản tin
-    những ngày trước. Toàn tin đã gửi thì giữ cả (thà lặp còn hơn không có bản tin)."""
+    những ngày trước, rồi mỗi chuyện giữ 1 tin (``_unique_stories``). Toàn tin đã gửi
+    thì giữ cả (thà lặp còn hơn không có bản tin)."""
     unique: dict[str, _NewsItem] = {}
     for item in items:
         unique.setdefault(_url_key(item.url), item)
@@ -478,12 +493,36 @@ def _fresh_items(items: list[_NewsItem], sent_before: set[str]) -> list[_NewsIte
         logger.info(
             "morning_news: bỏ %d tin đã lên bản tin những ngày trước.", len(unique) - len(fresh)
         )
-    return fresh or list(unique.values())
+    return _unique_stories(fresh or list(unique.values()), sent_titles)
 
 
-async def _load_recent() -> dict[str, list[str]]:
+def _unique_stories(
+    items: list[_NewsItem], sent_titles: Iterable[str] = (), *, rank: bool = True
+) -> list[_NewsItem]:
+    """Cùng 1 chuyện ở nhiều báo (khác link, tiêu đề gần giống - services/story_cluster)
+    chỉ giữ bản ở feed đứng trước, ``coverage`` = số báo cùng đưa; ``rank``: chuyện nhiều
+    báo đưa lên trước. Tin giống tin đã đưa những ngày trước xuống cuối và được đánh dấu để
+    AI cân nhắc - KHÔNG bỏ hẳn: tin "giá vàng hôm nay" ngày nào cũng na ná mà vẫn là tin mới."""
+    old = [story_cluster.title_tokens(title) for title in sent_titles]
+    out: list[_NewsItem] = []
+    for members in story_cluster.group(items, title=lambda item: item.title):
+        first = members[0]
+        tokens = story_cluster.title_tokens(first.title)
+        coverage = len({member.source for member in members})
+        repeat = any(story_cluster.same_story(tokens, previous) for previous in old)
+        if coverage > 1 or repeat:
+            first = dataclasses.replace(first, coverage=coverage, repeat=repeat)
+        out.append(first)
+    if len(out) < len(items):
+        logger.info("morning_news: gộp %d tin cùng chuyện ở nhiều báo.", len(items) - len(out))
+    if rank:
+        out.sort(key=lambda item: (item.repeat, -item.coverage))  # sort ổn định: giữ thứ tự feed
+    return out
+
+
+async def _load_recent(key: str = _RECENT_KEY) -> dict[str, list[str]]:
     try:
-        data = json.loads(await db.get_setting(_RECENT_KEY) or "{}")
+        data = json.loads(await db.get_setting(key) or "{}")
     except Exception:
         logger.warning("morning_news: không đọc được danh sách tin đã gửi.", exc_info=True)
         return {}
@@ -503,16 +542,20 @@ def _sent_before(recent: dict[str, list[str]], today: str) -> set[str]:
 async def _save_recent(today: str, items: list[_NewsItem]) -> None:
     # Đọc-gộp-ghi dưới khoá: 2 lượt /tintuc cùng lúc (khoá lượt theo người dùng không
     # chặn nhau) không xoá link của nhau. App chạy 1 worker nên khoá trong tiến trình đủ.
+    oldest = (date.fromisoformat(today) - timedelta(days=_RECENT_DAYS - 1)).isoformat()
     async with _recent_lock:
-        recent = await _load_recent()
-        today_keys = [*recent.get(today, []), *(_url_key(item.url) for item in items)]
-        data = {today: list(dict.fromkeys(today_keys))[-_RECENT_PER_DAY:]}
-        oldest = (date.fromisoformat(today) - timedelta(days=_RECENT_DAYS - 1)).isoformat()
-        data.update({day: keys for day, keys in recent.items() if oldest <= day < today})
-        try:
-            await db.set_setting(_RECENT_KEY, json.dumps(data, ensure_ascii=False))
-        except Exception:
-            logger.warning("morning_news: không lưu được danh sách tin đã gửi.", exc_info=True)
+        for key, values in (
+            (_RECENT_KEY, [_url_key(item.url) for item in items]),
+            (_RECENT_TITLES_KEY, [item.title for item in items]),
+        ):
+            recent = await _load_recent(key)
+            today_values = [*recent.get(today, []), *values]
+            data = {today: list(dict.fromkeys(today_values))[-_RECENT_PER_DAY:]}
+            data.update({day: vals for day, vals in recent.items() if oldest <= day < today})
+            try:
+                await db.set_setting(key, json.dumps(data, ensure_ascii=False))
+            except Exception:
+                logger.warning("morning_news: không lưu được danh sách tin đã gửi.", exc_info=True)
 
 
 async def _track_feed_health(results: dict[str, str | None], now: datetime) -> None:
@@ -636,7 +679,8 @@ async def build_digest(mode: str = "morning") -> str | None:
     known_texts = list(feed_texts)  # chữ nguồn để soát số và chức danh trong bản AI viết
     if all_items:
         sent_before = _sent_before(await _load_recent(), today)
-        important_items = await _choose_items(_fresh_items(all_items, sent_before))
+        sent_titles = _sent_before(await _load_recent(_RECENT_TITLES_KEY), today)
+        important_items = await _choose_items(_fresh_items(all_items, sent_before, sent_titles))
         excerpts = await _read_excerpts(important_items)
         # Tải RSS + bóc HTML các bài (cả /tintuc): dọn heap khi xong (core/memtrim.py).
         memtrim.request("tin sáng")
@@ -737,16 +781,17 @@ async def _read_feed_items() -> list[_NewsItem]:
 
 
 async def _read_headlines() -> list[_NewsItem]:
-    """Chọn tin tất định từ RSS (không AI): ưu tiên mỗi nguồn 1 tin."""
-    return _select_important_items(await _read_feed_items(), [])[:HEADLINE_COUNT]
+    """Chọn tin tất định từ RSS (không AI): mỗi chuyện 1 tin, ưu tiên mỗi nguồn 1 tin."""
+    return _select_important_items(_unique_stories(await _read_feed_items()), [])[:HEADLINE_COUNT]
 
 
 async def rss_headlines(limit: int = 10) -> list[_NewsItem]:
     """Tin mới nhất từ RSS lúc này cho màn hình thông tin của app
     (services/app_dashboard.py tự cache có hạn): lần lượt mỗi nguồn 1 tin theo
-    thứ tự trong feed, bỏ link trùng. Không AI, không giữ trong RAM ở đây."""
+    thứ tự trong feed, bỏ link trùng và tin cùng chuyện ở báo khác. Không AI, không giữ
+    trong RAM ở đây."""
     by_source: dict[str, list[_NewsItem]] = {}
-    for item in await _read_feed_items():
+    for item in _unique_stories(await _read_feed_items(), rank=False):
         by_source.setdefault(item.source, []).append(item)
     picked: list[_NewsItem] = []
     seen: set[str] = set()

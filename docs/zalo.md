@@ -496,6 +496,10 @@ Zoom cũng không đọc thụ động được tin nhắn trong Zoom channel (c
 gửi trực tiếp/@mention cho bot), nên KHÔNG có `/tongket`/`/dangnoi` tương
 đương CHO NHÓM ZOOM — chỉ dùng được để xem lại nhóm ZALO.
 
+Nhóm/kênh **Telegram** có bộ lệnh riêng (`/nhomtl`, `/themnhomtl`, `/xoanhomtl`,
+`/dangnoitl`, `/tongkettl`), đọc bằng tài khoản Telegram của chủ bot và cũng gọi được từ
+cả Telegram, Zalo, Zoom (chỉ chủ bot): xem [telegram-nhom.md](telegram-nhom.md).
+
 Các lệnh Facebook (`/fb_nhom`, `/fb_themnhom`, `/fb_xoanhom`, `/fb_xem`,
 `/fb_sua`, `/fb_link`, `/fb_ok`, `/fb_boqua`, `/fb_reset`) cũng dùng được từ Zoom với cùng
 quyền admin như Zalo admin. Zoom dùng Zalo session hiện tại để xác định

@@ -24,7 +24,7 @@ from ai import (
     openrouter_client,
     tavily_client,
 )
-from channels import facebook_commands, zalo_users, zoom
+from channels import facebook_commands, telegram_user, zalo_users, zoom
 from core import config, database as db, idempotency, memtrim
 from handlers import (
     callbacks,
@@ -44,6 +44,7 @@ from handlers import (
     provider_commands,
     reminder_commands,
     unsupported,
+    telegram_group_commands,
     zalo_bridge_commands,
     zalo_login,
 )
@@ -93,6 +94,7 @@ _HANDLER_MODULES = {
         portfolio_commands,
         provider_commands,
         reminder_commands,
+        telegram_group_commands,
         zalo_bridge_commands,
         zalo_login,
     )
@@ -160,6 +162,7 @@ async def _post_shutdown(app):
     await run_step("memory sweep", memory_service.stop())
     await run_step("chat memory tasks", channel_chat_service.stop_background_tasks())
     await run_step("ragxuly tasks", rag_clean_service.stop_background_tasks())
+    await run_step("Telegram user (đọc nhóm)", telegram_user.close())
 
     probe_task = orchestrator._probe_task
     orchestrator._probe_task = None

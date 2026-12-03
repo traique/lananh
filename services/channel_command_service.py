@@ -162,7 +162,10 @@ _HELP_ADMIN_ONLY = """Chỉ admin
 /tongket on|off [tên] — bật/tắt tổng kết tự động hằng ngày (bỏ trống tên = mọi nhóm)
 /tinhieu on|off [tên] [admin|tatca] — báo tín hiệu mua/bán cổ phiếu từ nhóm về Zoom + Zalo;
   /tinhieu <mã> — ai đã gợi ý mã đó; /tinhieu help — đủ cách dùng
-  (dữ liệu nhóm Zalo, dùng được từ cả Zalo lẫn Zoom)"""
+  (dữ liệu nhóm Zalo, dùng được từ cả Zalo lẫn Zoom)
+/nhomtl [từ khoá] — nhóm/kênh tài khoản Telegram của chủ bot đang ở (chỉ chủ bot);
+  /themnhomtl <số|@kênh> [tên], /xoanhomtl <tên> — theo dõi/bỏ theo dõi;
+  /dangnoitl <tên> — nguyên văn hôm nay; /tongkettl <tên> [24h|7d|homnay|homqua] — tổng kết AI"""
 _HELP_FACEBOOK = """📣 Zalo → Facebook Page (tách riêng khỏi /tongket, chỉ admin):
 /fb_nhom — xem nhóm nguồn Facebook
 /fb_themnhom <số|group_id> [tên] — thêm nhóm Zalo làm nguồn đăng Facebook (số lấy từ /nhomzalo)
@@ -533,6 +536,7 @@ async def _generate_image(
 
 UNSUPPORTED = "Lệnh chưa được hỗ trợ. Gõ /help để xem danh sách."
 ADMIN_ONLY = "Lệnh này chỉ dành cho admin."
+OWNER_ONLY = "Lệnh này chỉ dành cho chủ bot."
 
 Reply = tuple[list[str], str | None]
 
@@ -799,7 +803,7 @@ async def _loi_cmd(call: CommandCall) -> Reply:
     # Lỗi gom theo loại (services/error_digest.py) - chỉ chủ bot (Zoom; Telegram có
     # handler riêng), admin Zalo không xem log hệ thống.
     if not await reply_audience.is_owner(call.user_id):
-        return ["Lệnh này chỉ dành cho chủ bot."], None
+        return [OWNER_ONLY], None
     from services import error_digest
 
     return [await error_digest.build_report()], None
@@ -892,6 +896,9 @@ async def maybe_handle_command(
     entry = command_catalog.chat_entry(command)
     if entry is not None and entry.chat_admin and not is_admin:
         return [ADMIN_ONLY], None
+    if entry is not None and entry.chat == command_catalog.CHAT_TELEGRAM:
+        # Chủ bot đã được channels/telegram_groups nhận ở nhánh trước (channel_dispatch).
+        return [OWNER_ONLY], None
     handler = _HANDLERS.get(entry.chat) if entry is not None else None
     if handler is None:
         return [UNSUPPORTED], None

@@ -713,6 +713,14 @@ ZOOM_SECRET_TOKEN = os.getenv("ZOOM_SECRET_TOKEN", "").strip()
 ZOOM_ACCOUNT_ID = os.getenv("ZOOM_ACCOUNT_ID", "").strip()
 ZOOM_WEBHOOK_PATH = "/webhook/zoom"
 
+# ─── Đọc nhóm/kênh Telegram bằng tài khoản Telegram của chủ bot (channels/telegram_user.py) ──
+# api_id/api_hash lấy ở my.telegram.org; chuỗi phiên sinh 1 lần bằng
+# scripts/telegram_login.py chạy trên máy mình (docs/telegram-nhom.md). Chuỗi phiên =
+# toàn quyền tài khoản: chỉ đặt ở biến môi trường, không lưu DB, không ghi log.
+TELEGRAM_USER_API_ID = _env_int("TELEGRAM_USER_API_ID", 0)
+TELEGRAM_USER_API_HASH = os.getenv("TELEGRAM_USER_API_HASH", "").strip()
+TELEGRAM_USER_SESSION = os.getenv("TELEGRAM_USER_SESSION", "").strip()
+
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 MEDIA_DIR = Path(os.getenv("MEDIA_DIR", "media").strip())
 

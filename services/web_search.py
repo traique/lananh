@@ -32,7 +32,7 @@ import re
 from dataclasses import dataclass
 
 from ai import orchestrator, tavily_client
-from core import config, database as db, untrusted
+from core import config, database as db, untrusted, urls
 from services import turn_progress, weather
 
 logger = logging.getLogger(__name__)
@@ -252,34 +252,102 @@ async def _rewrite_and_expand_query(query: str, history_text: str) -> list[str]:
         return [query]
 
 
+# Hằng số làm mượt chuẩn của Reciprocal Rank Fusion (Cormack và cộng sự, 2009).
+_RRF_K = 60
+
+
 def _merge_tavily_responses(
     primary_query: str,
     responses: list[tavily_client.TavilySearchResponse],
 ) -> tavily_client.TavilySearchResponse:
-    """Gộp kết quả nhiều query song song (multi-query) thành 1 response duy
-    nhất: khử trùng theo URL (giữ bản đầu, nối thêm content nếu cùng URL
-    xuất hiện lại từ query khác), giữ `answer` không rỗng đầu tiên gặp được."""
-    merged_results: list[tavily_client.TavilyResult] = []
-    seen_urls: dict[str, int] = {}
+    """Gộp kết quả nhiều query song song (multi-query) thành 1 response duy nhất: khử
+    trùng theo link (core.urls.url_key - bỏ utm_*, "www.", "/" cuối), nối thêm content
+    khi cùng link xuất hiện lại từ query khác, giữ ``answer`` không rỗng đầu tiên.
+
+    Thứ tự theo Reciprocal Rank Fusion (ý từ last30days-skill, MIT): link đứng hạng r
+    trong 1 query được cộng 1/(60+r), nên link nhiều biến thể câu hỏi cùng tìm ra lên
+    đầu - trước đây kết quả của query đầu luôn đứng trước. ``score`` của kết quả gộp là
+    điểm RRF (bước đọc sâu chọn trang theo score)."""
+    merged: dict[str, tavily_client.TavilyResult] = {}
+    fused: dict[str, float] = {}
     answer = ""
-    for resp in responses:
+    for resp_index, resp in enumerate(responses):
         if not answer and resp.answer:
             answer = resp.answer
-        for item in resp.results:
-            if item.url and item.url in seen_urls:
-                idx = seen_urls[item.url]
-                existing = merged_results[idx]
-                if item.content and item.content not in existing.content:
-                    merged_results[idx] = dataclasses.replace(
-                        existing, content=f"{existing.content}\n{item.content}"
-                    )
-                continue
-            if item.url:
-                seen_urls[item.url] = len(merged_results)
-            merged_results.append(item)
+        for rank, item in enumerate(resp.results, start=1):
+            key = urls.url_key(item.url) if item.url else f"#{resp_index}:{rank}"
+            fused[key] = fused.get(key, 0.0) + 1.0 / (_RRF_K + rank)
+            existing = merged.get(key)
+            if existing is None:
+                merged[key] = item
+            elif item.content and item.content not in existing.content:
+                merged[key] = dataclasses.replace(
+                    existing, content=f"{existing.content}\n{item.content}"
+                )
+    # sorted ổn định: hoà điểm thì giữ thứ tự gặp trước.
+    order = sorted(merged, key=lambda key: -fused[key])
     return tavily_client.TavilySearchResponse(
-        query=primary_query, answer=answer, results=tuple(merged_results)
+        query=primary_query,
+        answer=answer,
+        results=tuple(dataclasses.replace(merged[k], score=round(fused[k], 6)) for k in order),
     )
+
+
+# Thực thể của truy vấn (ý "entity grounding" từ last30days-skill, MIT): mã viết hoa (FPT,
+# SJC, VN30, S26) hoặc tên viết hoa giữa từ (iPhone, OpenAI, VN-Index). Chữ Hoa Đầu Từ
+# thường ("Samsung", "Đà Nẵng") KHÔNG tính: người gõ tiếng Việt viết hoa tuỳ hứng. Không
+# chắc thì không lọc - lọc sai chỉ đẩy lượt chat sang provider tự tra web, không mất câu trả
+# lời, nhưng vẫn nên thà bỏ sót.
+_ENTITY_TOKEN_RE = re.compile(r"[^\W_]+(?:[.\-][^\W_]+)*")
+# Chữ hoa nhưng là chủ đề chung hoặc địa danh hay được viết đầy đủ ("trí tuệ nhân tạo",
+# "Hà Nội"), không phải đối tượng cụ thể.
+_ENTITY_STOPWORDS = frozenset({"ok", "oke", "ai", "it", "vn", "hn", "hcm", "tp", "tphcm", "tp.hcm"})
+
+
+def query_entities(query: str) -> frozenset[str]:
+    """Thực thể (chữ thường) mà kết quả tra web phải nhắc tới; rỗng = không lọc."""
+    text = query or ""
+    letters = [char for char in text if char.isalpha()]
+    if letters and sum(char.isupper() for char in letters) > 0.6 * len(letters):
+        return frozenset()  # gõ cả câu chữ hoa: không tách được tên riêng
+    entities: set[str] = set()
+    for token in _ENTITY_TOKEN_RE.findall(text):
+        if not any(char.isalpha() for char in token):
+            continue
+        inner_upper = any(char.isupper() for char in token[1:])
+        code = token[0].isupper() and any(char.isdigit() for char in token)
+        if (inner_upper or code) and token.casefold() not in _ENTITY_STOPWORDS:
+            entities.add(token.casefold())
+    return frozenset(entities)
+
+
+def _entity_pattern(entity: str) -> re.Pattern[str]:
+    # "vn-index" khớp cả "VN-Index", "VN Index", "VNINDEX"; trọn từ: "fpt" không khớp "fptshop".
+    parts = re.split(r"[.\-]", entity)
+    body = r"[\s.\-]?".join(re.escape(part) for part in parts)
+    return re.compile(rf"(?<![^\W_]){body}(?![^\W_])")
+
+
+def on_entity_results(
+    response: tavily_client.TavilySearchResponse, query: str
+) -> tavily_client.TavilySearchResponse:
+    """Chỉ giữ kết quả nhắc ít nhất 1 thực thể của ``query`` (tiêu đề, nội dung hoặc link):
+    Tavily hay trả bài cùng chủ đề rộng mà khác đối tượng (hỏi FPT ra bài VNM), vẫn đủ 2
+    nguồn nên trước đây lọt cổng chất lượng. Truy vấn không có thực thể rõ -> giữ nguyên."""
+    patterns = [_entity_pattern(entity) for entity in query_entities(query)]
+    if not patterns:
+        return response
+    kept = tuple(
+        item
+        for item in response.results
+        if any(
+            pattern.search(f"{item.title}\n{item.content}\n{item.url}".casefold())
+            for pattern in patterns
+        )
+    )
+    if len(kept) == len(response.results):
+        return response
+    return dataclasses.replace(response, results=kept)
 
 
 async def _deep_read_top_results(
@@ -430,20 +498,31 @@ async def search_web(
             topic=topic,
             time_range=time_range,
         )
-        if is_tavily_quality_sufficient(
-            tavily_response, min_results=min_results, min_domains=min_domains
-        ):
-            grounding_text = tavily_client.format_search_results(tavily_response)
+        on_topic = on_entity_results(tavily_response, query)
+        if on_topic is not tavily_response:
+            logger.info(
+                "Tavily: bỏ %d/%d kết quả không nhắc %s.",
+                len(tavily_response.results) - len(on_topic.results),
+                len(tavily_response.results),
+                sorted(query_entities(query)),
+            )
+            # Kết quả mỏng tham khảo (nhánh dưới) cũng chỉ còn bài đúng đối tượng. Lọc hết
+            # thì giữ nguyên bản đầy đủ làm tham khảo (đoán thực thể có thể sai), còn
+            # on_topic rỗng thì rớt cổng chất lượng -> provider tự tra web.
+            if on_topic.results:
+                tavily_response = on_topic
+        if is_tavily_quality_sufficient(on_topic, min_results=min_results, min_domains=min_domains):
+            grounding_text = tavily_client.format_search_results(on_topic)
             if deep_read:
-                deep_text = await _deep_read_top_results(query, tavily_response.results)
+                deep_text = await _deep_read_top_results(query, on_topic.results)
                 if deep_text:
                     grounding_text = f"{grounding_text}\n\n[Đọc sâu thêm nguồn]\n{deep_text}"
             return SearchGrounding(grounding_text, "tavily", True)
         logger.info(
             "Tavily trả kết quả mỏng cho %r (%d results/%d domains), thử grounded fallback.",
             query,
-            len(tavily_response.results),
-            len(tavily_response.unique_domains),
+            len(on_topic.results),
+            len(on_topic.unique_domains),
         )
     except tavily_client.TavilyError as exc:
         tavily_error = exc

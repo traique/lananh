@@ -12,6 +12,7 @@ alphaXiv           Jina Reader trang chủ                       bài đang đư
 Artificial         Jina Reader trang chủ                       bài phân tích mới, model
 Analysis                                                       vừa được đánh giá
 The Batch          Jina Reader deeplearning.ai/the-batch       số mới nhất (tuần)
+Hacker News        JSON hn.algolia.com (không cần key)         tin AI nhiều điểm 24h qua
 =================  ==========================================  ==========================
 
 LMArena (arena.ai) chặn bot kể cả qua Jina: không đọc được bằng code, bỏ.
@@ -20,13 +21,16 @@ Cách làm (giống bản tin RSS): code tải + bóc từng nguồn (mỗi ngu�
 bỏ nguồn đó), gắn số "bài N" cho bài báo, rồi MỘT lượt AI viết bản tin tiếng Việt từ
 đúng dữ liệu đã rào (core.untrusted); câu có con số không có trong nguồn bị code bỏ
 (services.morning_news._drop_unsourced_numbers); danh sách link cuối bài do code ghi, AI
-không tự viết URL. Bản tin hôm nay tổng hợp tối đa 1 lần (RAM 1 chuỗi), ``/tinai moi``
+không tự viết URL. Cùng 1 bài báo ở nhiều nguồn (Hugging Face, alphaXiv, arXiv, Hacker News)
+chỉ giữ 1 bản và ghi "cũng có trên ..." (services/story_cluster, ý từ last30days-skill): bài
+nhiều nguồn cùng đưa lên đầu. Bản tin hôm nay tổng hợp tối đa 1 lần (RAM 1 chuỗi), ``/tinai moi``
 ép làm lại. Nguồn lỗi ``_DEAD_DAYS`` ngày liền thì báo chủ bot 1 lần.
 """
 
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
 import html
 import json
@@ -39,7 +43,7 @@ from zoneinfo import ZoneInfo
 from ai import orchestrator
 from core import alerts, config, memtrim, untrusted
 from core import database as db
-from services import morning_news, web_reader
+from services import morning_news, story_cluster, web_reader
 
 logger = logging.getLogger(__name__)
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -65,6 +69,22 @@ _SMOL_CHARS = 1800
 _PAPER_SUMMARY_CHARS = 280
 _MAX_PAPERS = 8
 _MIN_BODY_CHARS = 80
+# Hacker News: tin 24 giờ qua, tiêu đề có từ khoá AI, đủ điểm; tối đa _HN_MAX tin.
+_HN_WINDOW = dt.timedelta(hours=24)
+_HN_MIN_POINTS = 50
+_HN_MAX = 4
+_HN_AI_RE = re.compile(
+    r"\b(?:ai|a\.i\.|agi|llms?|gpt[\w.-]*|chatgpt|openai|anthropic|claude|gemini|gemma|"
+    r"deepmind|mistral|llama|qwen|deepseek|grok|copilot|agentic|(?:ai|llm|coding) agents?|"
+    r"neural|diffusion|machine learning|deep learning|fine-?tun\w*|embeddings?|language models?|hugging ?face|"
+    r"reasoning models?|open[- ]weights?)\b",
+    re.IGNORECASE,
+)
+_ARXIV_ID_RE = re.compile(
+    r"(?:arxiv\.org/(?:abs|pdf)|alphaxiv\.org/(?:abs|overview)|huggingface\.co/papers)/"
+    r"(\d{4}\.\d{4,5})",
+    re.IGNORECASE,
+)
 
 URLS = {
     # AI News (smol.ai) đăng trên Substack Latent Space từ cuối 2026 (news.smol.ai chuyển
@@ -78,6 +98,8 @@ URLS = {
     "alphaxiv": "https://www.alphaxiv.org/",
     "aa": "https://artificialanalysis.ai/",
     "batch": "https://www.deeplearning.ai/the-batch/",
+    # Trống query + tags=story: tin xếp theo điểm; _load nối thêm mốc 24 giờ.
+    "hn": "https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=100",
 }
 LABELS = {
     "smol": "AI News (Latent Space)",
@@ -86,6 +108,7 @@ LABELS = {
     "alphaxiv": "alphaXiv",
     "aa": "Artificial Analysis",
     "batch": "The Batch",
+    "hn": "Hacker News",
 }
 _task: asyncio.Task | None = None
 _shared: tuple[str, str] | None = None
@@ -101,7 +124,7 @@ class RunResult(NamedTuple):
 @dataclass(frozen=True)
 class AiItem:
     source: str  # key nguồn
-    kind: str  # news | paper | rank | issue
+    kind: str  # news | paper | rank | issue | discuss (Hacker News)
     title: str
     url: str
     summary: str = ""
@@ -338,6 +361,49 @@ def parse_batch(markdown: str) -> list[AiItem]:
     ]
 
 
+def _count(value: object) -> int:
+    return value if isinstance(value, int) and value > 0 else 0
+
+
+def parse_hn(content: bytes, limit: int = _HN_MAX) -> list[AiItem]:
+    """Tin AI được bàn nhiều nhất trên Hacker News (API Algolia): tiêu đề có từ khoá AI, từ
+    ``_HN_MIN_POINTS`` điểm. Link thảo luận do code dựng từ mã số tin; link bài gốc chỉ dùng
+    để nhận ra bài báo arXiv. Không tin AI nào đủ điểm thì trả rỗng (không phải lỗi)."""
+    data = json.loads(content.decode("utf-8", "replace"))
+    hits = data.get("hits") if isinstance(data, dict) else None
+    if not isinstance(hits, list):
+        raise ValueError("JSON không có danh sách hits")
+    rows: list[AiItem] = []
+    for hit in hits:
+        if not isinstance(hit, dict):
+            continue
+        story_id = str(hit.get("objectID") or "")
+        title = _plain(str(hit.get("title") or ""))
+        points, comments = _count(hit.get("points")), _count(hit.get("num_comments"))
+        if not story_id.isdigit() or points < _HN_MIN_POINTS or not _HN_AI_RE.search(title):
+            continue
+        link = str(hit.get("url") or "")
+        created = hit.get("created_at_i")
+        rows.append(
+            AiItem(
+                "hn",
+                "discuss",
+                title,
+                f"https://news.ycombinator.com/item?id={story_id}",
+                f"{points} điểm, {comments} bình luận",
+                dt.datetime.fromtimestamp(created, dt.timezone.utc)
+                if isinstance(created, int)
+                else None,
+                {
+                    "points": points,
+                    "link": link if link.startswith(("https://", "http://")) else "",
+                },
+            )
+        )
+    rows.sort(key=lambda row: -row.extra["points"])
+    return rows[:limit]
+
+
 async def _load(key: str, now: dt.datetime) -> list[AiItem]:
     url = URLS[key]
     if key == "smol":
@@ -352,6 +418,9 @@ async def _load(key: str, now: dt.datetime) -> list[AiItem]:
         return parse_aa(await fetch_markdown(url))
     if key == "batch":
         return parse_batch(await fetch_markdown(url))
+    if key == "hn":
+        since = int((now - _HN_WINDOW).timestamp())
+        return parse_hn(await fetch_bytes(f"{url}&numericFilters=created_at_i%3E{since}"))
     raise ValueError(f"nguồn lạ {key}")
 
 
@@ -415,7 +484,8 @@ async def _track_health(errors: dict[str, str | None], now: dt.datetime) -> None
 
 _GROUNDING = (
     "Bên dưới là dữ liệu THẬT đọc từ các nguồn AI (bản tóm tắt ngày của AI News, bài báo "
-    "Hugging Face/arXiv/alphaXiv, bài phân tích Artificial Analysis, The Batch). PHẢI tổng "
+    "Hugging Face/arXiv/alphaXiv, bài phân tích Artificial Analysis, The Batch, tiêu đề tin "
+    "đang được bàn trên Hacker News kèm số điểm). PHẢI tổng "
     "hợp từ đúng dữ liệu đó; không bịa thêm sự kiện, sản phẩm, con số, tên người/công ty "
     "không có trong nguồn. Chỉ dùng con số có trong nguồn (câu có số lạ sẽ bị hệ thống "
     "xoá). Tên model, công ty, bài báo giữ nguyên tiếng Anh như nguồn ghi."
@@ -427,15 +497,19 @@ _STYLE = (
     "đề plain-text (bỏ phần không có dữ liệu):\n"
     "🧠 TIN CHÍNH HÔM NAY\n"
     "📄 BÀI BÁO ĐÁNG ĐỌC\n"
+    "💬 CỘNG ĐỒNG ĐANG BÀN\n"
     "📊 XẾP HẠNG & PHÂN TÍCH\n"
     "📚 THE BATCH TUẦN NÀY\n"
     "- TIN CHÍNH: 3-6 câu từ bản tóm tắt AI News (và bài phân tích nếu có), mỗi câu 1 ý.\n"
     '- BÀI BÁO: mỗi bài 1 câu nói nó làm được gì/đáng chú ý vì sao, kết thúc bằng "(bài N)" '
-    "đúng số của bài; chọn tối đa 5 bài hay nhất, ưu tiên bài nhiều upvote.\n"
+    "đúng số của bài; chọn tối đa 5 bài hay nhất, ưu tiên bài nhiều upvote và bài ghi "
+    '"cũng có trên" (nhiều nguồn cùng đưa).\n'
+    "- CỘNG ĐỒNG: tối đa 3 tin Hacker News, mỗi tin 1 câu nói tin đó về gì đúng theo tiêu đề, "
+    "kèm số điểm như dữ liệu ghi; KHÔNG đoán nội dung ngoài tiêu đề.\n"
     "- XẾP HẠNG: 1-3 câu về bài phân tích/model vừa được đánh giá (nếu có).\n"
     "- THE BATCH: 1 câu giới thiệu số mới (nếu có)."
 )
-_SECTION_RE = re.compile(r"\n+(?=(?:🧠|📄|📊|📚) [^\n]*$)", re.MULTILINE)
+_SECTION_RE = re.compile(r"\n+(?=(?:🧠|📄|💬|📊|📚) [^\n]*$)", re.MULTILINE)
 _HEADER = "🤖 BẢN TIN AI — "
 
 
@@ -443,25 +517,51 @@ def _today_line(now: dt.datetime) -> str:
     return f"Hôm nay là {now:%d/%m/%Y} (giờ Việt Nam)."
 
 
+_STORY_ORDER = {"hf": 0, "alphaxiv": 1, "arxiv": 2, "hn": 3}
+
+
+def _arxiv_key(item: AiItem) -> str:
+    match = _ARXIV_ID_RE.search(item.extra.get("link") or item.url)
+    return match.group(1) if match else ""
+
+
+def rank_stories(items: list[AiItem]) -> tuple[list[AiItem], list[AiItem]]:
+    """(bài báo đánh số, tin Hacker News riêng). Cùng 1 bài ở nhiều nguồn (trùng mã arXiv
+    hoặc tiêu đề gần giống) chỉ giữ 1 bản - Hugging Face (nhiều upvote) trước, rồi alphaXiv,
+    arXiv - và ghi ``extra["also"]`` các nguồn kia; bài nhiều nguồn cùng đưa lên đầu. Tin
+    Hacker News bàn đúng 1 bài báo thì gộp vào bài đó, không lặp ở phần cộng đồng."""
+    pool = [item for item in items if item.kind in ("paper", "discuss")]
+    pool.sort(key=lambda item: _STORY_ORDER.get(item.source, 9))  # ổn định: giữ thứ tự upvote
+    papers: list[AiItem] = []
+    discussions: list[AiItem] = []
+    for members in story_cluster.group(pool, title=lambda item: item.title, key=_arxiv_key):
+        first = members[0]
+        also: list[str] = []
+        seen = {first.source}
+        for member in members[1:]:
+            if member.source in seen:
+                continue
+            seen.add(member.source)
+            label = LABELS[member.source]
+            also.append(f"{label} ({member.summary})" if member.kind == "discuss" else label)
+        if also:
+            first = dataclasses.replace(first, extra={**first.extra, "also": also})
+        (papers if first.kind == "paper" else discussions).append(first)
+    papers.sort(key=lambda paper: -len(paper.extra.get("also", ())))
+    return papers[:_MAX_PAPERS], discussions[:_HN_MAX]
+
+
 def numbered_papers(items: list[AiItem]) -> list[AiItem]:
-    """Bài báo theo thứ tự: Hugging Face (nhiều upvote), alphaXiv, arXiv; trần _MAX_PAPERS."""
-    order = {"hf": 0, "alphaxiv": 1, "arxiv": 2}
-    papers = [i for i in items if i.kind == "paper"]
-    papers.sort(key=lambda i: order.get(i.source, 9))
-    seen: set[str] = set()
-    out: list[AiItem] = []
-    for paper in papers:
-        key = paper.url.rstrip("/").lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(paper)
-        if len(out) >= _MAX_PAPERS:
-            break
-    return out
+    """Bài báo đánh số "bài N" (xem ``rank_stories``); trần _MAX_PAPERS."""
+    return rank_stories(items)[0]
 
 
-def build_prompt(items: list[AiItem], papers: list[AiItem], now: dt.datetime) -> str:
+def build_prompt(
+    items: list[AiItem],
+    papers: list[AiItem],
+    now: dt.datetime,
+    discussions: list[AiItem] | None = None,
+) -> str:
     blocks: list[str] = []
     for item in items:
         if item.kind == "news":
@@ -470,7 +570,11 @@ def build_prompt(items: list[AiItem], papers: list[AiItem], now: dt.datetime) ->
         meta = LABELS[paper.source]
         if paper.extra.get("upvotes"):
             meta += f", {paper.extra['upvotes']} upvote"
+        if paper.extra.get("also"):
+            meta += f", cũng có trên {', '.join(paper.extra['also'])}"
         blocks.append(f"Bài {number} - {paper.title} ({meta})\n{paper.summary}".strip())
+    for item in discussions or ():
+        blocks.append(f"[{LABELS[item.source]}] {item.title} ({item.summary})")
     for item in items:
         if item.kind == "rank":
             blocks.append(f"[{LABELS[item.source]}] {item.title}: {item.summary}")
@@ -480,10 +584,14 @@ def build_prompt(items: list[AiItem], papers: list[AiItem], now: dt.datetime) ->
     return f"{_today_line(now)} Viết bản tin AI sáng nay.\n{_GROUNDING}\n{_STYLE}\n\n{fenced}"
 
 
-def _links(items: list[AiItem], papers: list[AiItem]) -> str:
+def _links(
+    items: list[AiItem], papers: list[AiItem], discussions: list[AiItem] | None = None
+) -> str:
     lines = ["🔗 LINK"]
     for number, paper in enumerate(papers, 1):
         lines.append(f"{number}. {paper.title}\n   {paper.url}")
+    for item in discussions or ():
+        lines.append(f"• {LABELS[item.source]}: {item.title} ({item.summary})\n   {item.url}")
     for item in items:
         if item.kind in ("news", "issue") or (item.kind == "rank"):
             lines.append(f"• {LABELS[item.source]}: {item.title}\n   {item.url}")
@@ -519,8 +627,8 @@ async def build_digest(mode: str = "morning", now: dt.datetime | None = None) ->
     if not items:
         logger.warning("ai_news: mọi nguồn đều lỗi, không có gì để tổng hợp.")
         return None
-    papers = numbered_papers(items)
-    prompt = build_prompt(items, papers, now)
+    papers, discussions = rank_stories(items)
+    prompt = build_prompt(items, papers, now, discussions)
     response = await orchestrator.ask(prompt)
     raw_body = (getattr(response, "text", None) or "").strip()
     if not raw_body:
@@ -536,7 +644,7 @@ async def build_digest(mode: str = "morning", now: dt.datetime | None = None) ->
     sources = _sources_line(errors)
     if sources:
         parts.append(sources)
-    parts.append(_links(items, papers))
+    parts.append(_links(items, papers, discussions))
     content = "\n\n".join(parts)
     batch = next((i for i in items if i.kind == "issue"), None)
     if batch is not None:

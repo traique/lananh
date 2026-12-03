@@ -69,6 +69,9 @@ Chi tiết từng phần nằm trong `docs/` (chuyển từ README này ra cho d
 - **Zalo, Zoom, Zalo → Facebook Page** - [docs/zalo.md](docs/zalo.md): thiết lập Zalo, nhiều tài
   khoản và phân quyền, `/tongket`, tín hiệu cổ phiếu `/tinhieu`, đăng bài từ nhóm Zalo lên Page
   (lọc bài, lọc trùng giữa các nhóm, tên nhóm), Page chứng khoán, Zoom Team Chat.
+- **Theo dõi nhóm/kênh Telegram** - [docs/telegram-nhom.md](docs/telegram-nhom.md): đọc nhóm,
+  kênh (kể cả riêng tư) bằng tài khoản Telegram của chủ bot; `/nhomtl`, `/dangnoitl`,
+  `/tongkettl` từ Telegram, Zalo, Zoom.
 - **Phân tích cổ phiếu Việt Nam** - [docs/co-phieu.md](docs/co-phieu.md).
 - **Web LCTA, app Android, trang `/admin`** - [docs/web.md](docs/web.md).
 - **Cấu hình, chạy local, deploy Render** - [docs/cau-hinh-deploy.md](docs/cau-hinh-deploy.md).

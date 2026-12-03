@@ -48,6 +48,7 @@ def sources(monkeypatch):
         ai_news.URLS["smol"]: _smol_rss(NOW - dt.timedelta(hours=5)),
         ai_news.URLS["hf"]: samples.HF_JSON.encode(),
         ai_news.URLS["arxiv"]: samples.ARXIV_ATOM.encode(),
+        ai_news.URLS["hn"]: samples.HN_JSON.encode(),  # link thật có thêm mốc 24 giờ
     }
     pages = {
         ai_news.URLS["alphaxiv"]: samples.ALPHAXIV_MD,
@@ -60,7 +61,7 @@ def sources(monkeypatch):
         state["fetched"].append(url)
         if any(key in url for key in state["down"]):
             raise ai_news.web_reader.WebReaderError("HTTP 503")
-        return bodies[url]
+        return next(body for prefix, body in bodies.items() if url.startswith(prefix))
 
     async def fetch_markdown(url):
         state["fetched"].append(url)
@@ -148,6 +149,41 @@ def test_parse_arxiv_alphaxiv_aa_batch():
         ai_news.parse_alphaxiv(samples.ANTIBOT_MD)
 
 
+def test_parse_hn_chi_lay_tin_ai_du_diem_link_dung_tu_ma_so():
+    items = ai_news.parse_hn(samples.HN_JSON.encode())
+    # Bỏ tin không phải AI (1682 điểm), tin ít điểm, tin thiếu mã số.
+    assert [i.title for i in items] == [
+        "Anthropic and OpenAI should release their secret internal models",
+        "NL2Repo-Pro: can coding agents build a whole library?",
+    ]
+    assert items[0].kind == "discuss" and items[0].summary == "567 điểm, 312 bình luận"
+    assert items[0].url == "https://news.ycombinator.com/item?id=46100002"
+    assert items[1].extra["link"] == "https://arxiv.org/abs/2611.38050v2"
+    assert ai_news.parse_hn(b'{"hits": []}') == []  # hôm nay không có tin AI: không phải lỗi
+    with pytest.raises(ValueError):
+        ai_news.parse_hn(b'{"message": "rate limited"}')
+
+
+def test_cung_bai_bao_o_nhieu_nguon_chi_giu_1_ban_va_len_dau():
+    hf = ai_news.parse_hf(samples.HF_JSON.encode())
+    copy_on_arxiv = ai_news.AiItem(
+        "arxiv", "paper", "Một tiêu đề khác", "https://arxiv.org/abs/2611.40949v1"
+    )
+    same_title_alphaxiv = ai_news.AiItem(
+        "alphaxiv", "paper", hf[2].title, "https://www.alphaxiv.org/abs/2611.40949"
+    )
+    hn = ai_news.parse_hn(samples.HN_JSON.encode())
+    papers, discussions = ai_news.rank_stories([*hn, copy_on_arxiv, *hf, same_title_alphaxiv])
+    assert [p.url for p in papers] == [
+        "https://huggingface.co/papers/2611.40949",  # 3 nguồn cùng đưa lên đầu
+        "https://huggingface.co/papers/2611.38050",  # có thêm Hacker News
+        "https://huggingface.co/papers/2611.41771",
+    ]
+    assert papers[0].extra["also"] == ["alphaXiv", "arXiv cs.AI"]
+    assert papers[1].extra["also"] == ["Hacker News (240 điểm, 95 bình luận)"]
+    assert [d.url for d in discussions] == ["https://news.ycombinator.com/item?id=46100002"]
+
+
 # ─── Bản tin ────────────────────────────────────────────────────────────────
 
 
@@ -171,6 +207,17 @@ async def test_build_digest_mot_luot_ai_dung_du_lieu_rao_va_link_do_code_ghi(sto
     assert "https://www.latent.space/p/ainews-gpt56" in links
     assert "• The Batch: The Batch số 381" in links
     assert "Nguồn: AI News (Latent Space), Hugging Face Papers, arXiv cs.AI, alphaXiv" in content
+    # Hacker News: tin bàn bài NL2Repo-Pro gộp vào bài 1, tin còn lại có phần + link riêng.
+    assert "Bài 1 - NL2Repo-Pro" in prompt and "cũng có trên Hacker News (240 điểm" in prompt
+    assert "[Hacker News] Anthropic and OpenAI should release" in prompt
+    assert (
+        "• Hacker News: Anthropic and OpenAI should release their secret internal models" in links
+    )
+    assert "https://news.ycombinator.com/item?id=46100002" in links
+    assert "item?id=46100003" not in links
+    hn_url = next(u for u in sources["fetched"] if "hn.algolia" in u)
+    since = int((NOW - dt.timedelta(hours=24)).timestamp())
+    assert hn_url.endswith(f"&numericFilters=created_at_i%3E{since}")
     assert store["ai_news:batch_issue"] == "381"
 
 

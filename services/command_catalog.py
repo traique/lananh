@@ -62,7 +62,10 @@ _ROLES = {
 CHAT_PORTFOLIO = "portfolio"  # danh mục: cổng lệnh / của services/quick_reply.py
 CHAT_GROUP = "zalo_group"  # nhóm Zalo: channels/group_commands (admin, có tài khoản Zalo)
 CHAT_FACEBOOK = "facebook"  # Zalo -> Facebook: channels/facebook_commands (admin)
-CHAT_UPSTREAM = frozenset({CHAT_PORTFOLIO, CHAT_GROUP, CHAT_FACEBOOK})
+# Nhóm/kênh Telegram của chủ bot: channels/telegram_groups (chỉ chủ bot; người khác tới bảng
+# lệnh nhận "Lệnh này chỉ dành cho chủ bot.").
+CHAT_TELEGRAM = "telegram_group"
+CHAT_UPSTREAM = frozenset({CHAT_PORTFOLIO, CHAT_GROUP, CHAT_FACEBOOK, CHAT_TELEGRAM})
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,10 +195,10 @@ TOPICS: tuple[Topic, ...] = (
     Topic(
         "nhom",
         "👥",
-        "Nhóm Zalo, Facebook Page",
+        "Nhóm Zalo, Telegram, Facebook Page",
         word="nhóm",
         roles="staff",
-        aliases=("nhom", "nhom zalo", "facebook", "fb", "tong ket"),
+        aliases=("nhom", "nhom zalo", "telegram", "nhom telegram", "facebook", "fb", "tong ket"),
     ),  # fmt: skip
     Topic(
         "quyen",
@@ -609,6 +612,27 @@ ENTRIES: tuple[Entry, ...] = (
        "Tín hiệu mua/bán cổ phiếu từ nhóm Zalo gửi Zoom + Zalo", nl="suggest",
        kw=("tin hieu", "goi y mua", "nhom goi y", "ai goi y", "room khuyen nghi"),
        tg="zalo_bridge_commands.tinhieu_cmd", chat=CHAT_GROUP),
+    # Nhóm/kênh Telegram của chủ bot (channels/telegram_groups.py), gọi được từ cả 3 kênh.
+    # menu="": danh sách "/" Telegram đã chạm trần 100 lệnh.
+    _e("nhomtl", LOOKUP, O, B, "nhom", "/nhomtl [từ khoá]",
+       "Nhóm/kênh tài khoản Telegram đang ở, đánh dấu nhóm theo dõi", nl="suggest",
+       kw=("nhom telegram", "kenh telegram"),
+       tg="telegram_group_commands.nhomtl_cmd", chat=CHAT_TELEGRAM),
+    _e("themnhomtl", ADMIN, O, B, "nhom", "/themnhomtl <số|@kênh> [tên]",
+       "Theo dõi 1 nhóm/kênh Telegram", nl="suggest",
+       kw=("them nhom telegram", "theo doi kenh telegram", "theo doi nhom telegram"),
+       tg="telegram_group_commands.themnhomtl_cmd", chat=CHAT_TELEGRAM),
+    _e("xoanhomtl", ADMIN, O, B, "nhom", "/xoanhomtl <tên>", "Ngừng theo dõi 1 nhóm/kênh Telegram",
+       nl="suggest", kw=("xoa nhom telegram", "bo theo doi kenh telegram"),
+       tg="telegram_group_commands.xoanhomtl_cmd", chat=CHAT_TELEGRAM),
+    _e("dangnoitl", LOOKUP, O, B, "nhom", "/dangnoitl <tên>",
+       "Nguyên văn tin hôm nay của nhóm/kênh Telegram", nl="suggest",
+       kw=("telegram dang noi gi", "kenh telegram hom nay"),
+       tg="telegram_group_commands.dangnoitl_cmd", chat=CHAT_TELEGRAM),
+    _e("tongkettl", LOOKUP, O, B, "nhom", "/tongkettl <tên> [24h|7d|homnay|homqua]",
+       "Tổng kết nhóm/kênh Telegram (AI)", nl="suggest",
+       kw=("tong ket telegram", "tom tat kenh telegram", "tom tat nhom telegram"),
+       tg="telegram_group_commands.tongkettl_cmd", chat=CHAT_TELEGRAM),
     *(
         _e(f"fb_{n}", DANGER if n == "reset" else ADMIN, S, B, "nhom", u, d, nl="suggest",
            kw=("facebook", "bai fb", "fanpage", *k), tg=f"zalo_bridge_commands.fb_{n}_cmd",
