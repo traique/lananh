@@ -11,6 +11,16 @@ Quy ước:
 - Tăng Y khi có tính năng mới, Z khi chỉ sửa lỗi, X khi thay đổi lớn làm đổi cách dùng cũ.
 - Các bản 0.x được đánh số lại sau, gom theo các PR đã merge (#1 - #46).
 
+## 1.11.0 - 2026-12-10
+
+- /fb_link <post_id> auto: bot tự tạo link affiliate cho mọi link Shopee của bài chờ duyệt qua
+  web lcta (dùng Affiliate ID của anh) và lưu lại, không phải vào Shopee Affiliate tạo rồi
+  nhập tay nữa.
+- Link nào lcta không tạo được thì bot liệt kê kèm lý do để nhập tay như cũ bằng
+  /fb_link <post_id> <source_url> <affiliate_url>; bài vẫn chưa đăng được khi còn thiếu link.
+- Cần đặt LCTA_API_KEY trên Render; chưa đặt thì bot báo và mọi cách nhập tay /fb_link vẫn
+  dùng như trước.
+
 ## 1.10.0 - 2026-12-03
 
 - Theo dõi nhóm và kênh Telegram (kể cả riêng tư) bằng chính tài khoản Telegram của anh:

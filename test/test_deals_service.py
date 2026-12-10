@@ -423,7 +423,9 @@ async def test_lenh_khuyenmai_tra_cuu_loc_va_cai_dat(world):
 
 @pytest.mark.asyncio
 async def test_lenh_khuyenmai_thanh_vien_zalo_dung_cach_goi(world):
-    await collect.run(NOW - dt.timedelta(hours=1))
+    # /khuyenmai lọc deal theo giờ THẬT (7 ngày gần nhất): gom theo NOW cố định thì từ
+    # NOW + 7 ngày kho thành "trống" và test hỏng theo lịch.
+    await collect.run(dt.datetime.now(VN) - dt.timedelta(hours=1))
     with reply_audience.use(reply_audience.ReplyAudience(address_form="cô")):
         text = await deals.handle("nothing-here-xyz", MEMBER, "zalo", False)
         assert "cô thử từ khoá khác" in text
