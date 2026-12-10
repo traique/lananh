@@ -396,8 +396,9 @@ Các lệnh `/fb_*` dùng được từ **Zalo admin, Telegram owner và Zoom ji
 /fb_boloc [reset]                     # thống kê bộ lọc theo từng nhóm
 /fb_xem <post_id>
 /fb_sua <post_id> <nội dung mới>
-/fb_link <post_id> <affiliate_url>  # bài chỉ có 1 link Shopee
-/fb_link <post_id> <source_url> <affiliate_url>  # từng link khi bài có nhiều link
+/fb_link <post_id> auto             # tự tạo link affiliate qua web lcta (cần LCTA_API_KEY)
+/fb_link <post_id> <affiliate_url>  # nhập tay, bài chỉ có 1 link Shopee
+/fb_link <post_id> <source_url> <affiliate_url>  # nhập tay từng link khi bài có nhiều link
 /fb_ok <post_id>
 /fb_check <post_id>  # kiểm tra từng page đã published/công khai và lấy permalink
 /fb_boqua <post_id>
@@ -419,8 +420,12 @@ Quy trình vận hành:
    đang bật); cũng có thể xem lại bằng `/fb_xem <post_id>`. Trên Telegram,
    preview có nút [✅ Duyệt] [🗑 Bỏ qua] (chạy đúng `/fb_ok`, `/fb_boqua`; nút được
    gỡ sau khi bấm).
-5. Nếu có Shopee link, tự tạo short-link `https://s.shopee.vn/...` trên Shopee
-   Affiliate rồi nhập: `/fb_link <post_id> <affiliate_url>` (1 link) hoặc
+5. Nếu có Shopee link, gõ `/fb_link <post_id> auto`: bot gửi các link gốc còn thiếu
+   sang web lcta (`LCTA_API_URL`, mặc định `https://lcta.pages.dev`, xác thực bằng
+   `LCTA_API_KEY`), nhận về link affiliate dùng Affiliate ID của chủ bot và lưu như nhập
+   tay; link nào lcta không tạo được thì bot liệt kê để nhập tay. Chưa đặt `LCTA_API_KEY`
+   thì chỉ còn cách nhập tay: tự tạo short-link `https://s.shopee.vn/...` trên Shopee
+   Affiliate rồi nhập `/fb_link <post_id> <affiliate_url>` (1 link) hoặc
    `/fb_link <post_id> <source_url> <affiliate_url>` (bài có nhiều link, mỗi link một
    lệnh). Bot chỉ nhận host `s.shopee.vn` và không gọi Shopee để chuyển đổi.
    Khi mọi link của bài đã có affiliate, AI tự viết lại bài **không chứa link**; câu

@@ -17,7 +17,7 @@ from channels import (
     zalo_repository,
 )
 from core.envutil import env_on
-from services import facebook_caption, facebook_dedup, market_page
+from services import facebook_caption, facebook_dedup, lcta_affiliate_client, market_page
 from services.channel_result import ChannelResult
 from services.facebook_caption import find_shopee_urls
 from services.facebook_image import brand_image
@@ -62,6 +62,54 @@ def _valid_shopee_affiliate_url(value: str) -> bool:
         parsed.scheme in _ALLOWED_AFFILIATE_SCHEMES
         and (parsed.hostname or "").lower() == "s.shopee.vn"
     )
+
+
+def _missing_affiliate_hint(post_id: int) -> list[str]:
+    """Cách bổ sung link affiliate: tự tạo qua lcta (khi đã cấu hình key) hoặc nhập tay.
+    Mỗi lệnh một dòng (renderer coi 2 dấu "_" trên 1 dòng là chữ nghiêng)."""
+    lines = []
+    if lcta_affiliate_client.enabled():
+        lines += ["Tạo tự động qua lcta:", f"/fb_link {post_id} auto"]
+        lines += ["hoặc tạo short-link trên Shopee Affiliate rồi nhập:"]
+    else:
+        lines += ["Tạo short-link trên Shopee Affiliate rồi nhập:"]
+    return lines + [f"/fb_link {post_id} <link-affiliate>"]
+
+
+async def _auto_affiliate_links(account_id: str, post_id: int, row) -> str:
+    """``/fb_link <post_id> auto``: tạo link affiliate cho mọi link Shopee gốc của bài
+    còn thiếu, qua API lcta, rồi lưu vào kho như khi nhập tay. Trả phần báo cáo
+    (không gồm preview). Bài vẫn bị chặn đăng khi còn link chưa có affiliate."""
+    urls = find_shopee_urls(row["original_content"])
+    cached = await _cached_affiliates(account_id, urls)
+    missing = [url for url in urls if url not in cached]
+    if not missing:
+        return f"✅ Bài #{post_id} đã có đủ link affiliate."
+    result = await lcta_affiliate_client.create_affiliate_links(missing, channel="facebook")
+    if result.disabled:
+        return (
+            "⚠️ Chưa cấu hình tạo link tự động (LCTA_API_KEY). Nhập tay: "
+            f"/fb_link {post_id} <affiliate_url>"
+        )
+    saved = 0
+    errors = list(result.errors)
+    for source_url in missing:
+        affiliate_url = result.created.get(source_url)
+        if affiliate_url is None:
+            continue
+        # Phòng API đổi dạng link: kho chỉ nhận short-link chính thức s.shopee.vn.
+        if not _valid_shopee_affiliate_url(affiliate_url):
+            errors.append((source_url, "lcta trả link không phải s.shopee.vn"))
+            continue
+        await facebook_repository.set_affiliate_link(account_id, source_url, affiliate_url)
+        saved += 1
+    lines = [f"✅ Đã tạo và lưu {saved}/{len(missing)} link affiliate qua lcta cho bài #{post_id}."]
+    if errors:
+        lines.append("⚠️ Link chưa có affiliate:")
+        lines.extend(f"- {url} ({reason})" for url, reason in errors)
+        lines.append("Nhập tay từng link:")
+        lines.append(f"/fb_link {post_id} <source_url> <affiliate_url>")
+    return "\n".join(lines)
 
 
 async def _cached_affiliates(account_id: str, source_urls: list[str]) -> dict[str, str]:
@@ -126,8 +174,7 @@ async def _preview(account_id: str, post_id: int) -> str:
             [
                 "",
                 "⚠️ Có link Shopee chưa được đổi sang affiliate của bạn.",
-                "Tạo short-link trên Shopee Affiliate rồi nhập:",
-                f"/fb_link {post_id} <link-affiliate>",
+                *_missing_affiliate_hint(post_id),
             ]
         )
     # One command per line: a renderer that treats _x_ as italics would eat the
@@ -515,10 +562,14 @@ async def maybe_handle_facebook_command(account_id: str, text: str) -> ChannelRe
 
     if command == "/fb_link":
         parts = raw.split()
+        # "/fb_link auto <post_id>" cũng nhận (gõ nhầm thứ tự).
+        if len(parts) == 3 and parts[1].lower() == "auto" and parts[2].isdigit():
+            parts = [parts[0], parts[2], "auto"]
         if len(parts) not in {3, 4} or not parts[1].isdigit():
             return ChannelResult(
                 [
-                    "Cú pháp: /fb_link <post_id> <affiliate_url> (bài có 1 link Shopee)\n"
+                    "Cú pháp: /fb_link <post_id> auto (tự tạo link affiliate qua lcta)\n"
+                    "hoặc: /fb_link <post_id> <affiliate_url> (bài có 1 link Shopee)\n"
                     "hoặc: /fb_link <post_id> <source_url> <affiliate_url> (bài có nhiều link)\n"
                     "Link affiliate phải là short-link dạng https://s.shopee.vn/..."
                 ]
@@ -530,6 +581,16 @@ async def maybe_handle_facebook_command(account_id: str, text: str) -> ChannelRe
         urls = find_shopee_urls(row["original_content"])
         if not urls:
             return ChannelResult([f"Bài #{post_id} không có link Shopee cần thay."])
+
+        if len(parts) == 3 and parts[2].lower() == "auto":
+            report = await _auto_affiliate_links(account_id, post_id, row)
+            note = await _auto_rewrite(account_id, row)
+            return ChannelResult(
+                [
+                    "\n".join(filter(None, [report, note]))
+                    + f"\n\n{await _preview(account_id, post_id)}"
+                ]
+            )
 
         # With >1 source URL, require explicit source mapping so one product's
         # affiliate link can never overwrite all products in a post.
@@ -581,7 +642,9 @@ async def maybe_handle_facebook_command(account_id: str, text: str) -> ChannelRe
         if missing:
             return ChannelResult(
                 [
-                    f"⚠️ Bài #{post_id} còn link Shopee chưa có affiliate. Dùng /fb_link {post_id} <affiliate_url> để nhập link trước khi đăng."
+                    f"⚠️ Bài #{post_id} còn link Shopee chưa có affiliate. Trước khi đăng, "
+                    f"tự tạo qua lcta:\n/fb_link {post_id} auto\n"
+                    f"hoặc nhập tay:\n/fb_link {post_id} <affiliate_url>"
                 ]
             )
         comment = facebook_caption.build_comment(

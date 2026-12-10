@@ -174,8 +174,9 @@ _HELP_FACEBOOK = """📣 Zalo → Facebook Page (tách riêng khỏi /tongket, c
 /fb_market <stock|news> [dang] — xem thử bài Page chứng khoán/tin CafeF; thêm 'dang' để đăng thật
 /fb_xem <post_id> — xem bài đang chờ duyệt
 /fb_sua <post_id> <nội dung> — sửa nội dung bài chờ
-/fb_link <post_id> <affiliate_url> — nhập short-link affiliate khi bài chỉ có 1 link Shopee
-/fb_link <post_id> <source_url> <affiliate_url> — nhập từng link khi bài có nhiều link
+/fb_link <post_id> auto — tự tạo link affiliate cho mọi link Shopee của bài qua web lcta (cần LCTA_API_KEY)
+/fb_link <post_id> <affiliate_url> — nhập tay short-link affiliate khi bài chỉ có 1 link Shopee
+/fb_link <post_id> <source_url> <affiliate_url> — nhập tay từng link khi bài có nhiều link
 (đủ link thì AI tự viết lại bài, link affiliate được thả ở bình luận đầu tiên)
 /fb_ok <post_id> — duyệt và đăng lên TẤT CẢ Facebook Page đang cấu hình; page nào lỗi sẽ báo riêng,
   chạy lại /fb_ok để chỉ thử lại page lỗi, page đã đăng OK không bị đụng tới

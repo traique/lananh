@@ -613,3 +613,214 @@ async def test_fb_loclai_rejects_pending_posts_that_fail_current_filter(monkeypa
     text = result.messages[0]
     assert "Đã bỏ 2/3" in text and "#65: chỉ báo mã giảm giá" in text
     assert "#71: có caption nhưng không có ảnh" in text
+
+
+# ── /fb_link <post_id> auto: tự tạo link affiliate qua lcta ──
+
+
+def _auto_fixture(monkeypatch, original: str, *, cached: dict | None = None):
+    """Fake repository cho bài #9 + kho link; trả dict ghi lại những gì đã lưu."""
+    from services import lcta_affiliate_client
+
+    store = dict(cached or {})
+    saved = {"links": [], "content": None}
+    row = {
+        "id": 9,
+        "status": "PENDING_APPROVAL",
+        "original_content": original,
+        "processed_content": original,
+        "group_id": "g1",
+        "sender_name": "Lan",
+        "sender_id": "u1",
+    }
+
+    async def fake_get_post(account_id, post_id):
+        return {**row, "processed_content": saved["content"] or row["processed_content"]}
+
+    async def fake_set_link(account_id, source_url, affiliate_url):
+        assert account_id == "B"
+        saved["links"].append((source_url, affiliate_url))
+        store[source_url] = affiliate_url
+
+    async def fake_links(account_id, urls):
+        return {u: store[u] for u in urls if u in store}
+
+    async def fake_update(account_id, post_id, content):
+        saved["content"] = content
+        return True
+
+    async def fake_media(post_id):
+        return []
+
+    async def fake_rewrite(content):
+        return "Bài AI viết lại", True
+
+    repo = facebook_commands.facebook_repository
+    monkeypatch.setattr(repo, "get_post", fake_get_post)
+    monkeypatch.setattr(repo, "set_affiliate_link", fake_set_link)
+    monkeypatch.setattr(repo, "get_affiliate_links", fake_links)
+    monkeypatch.setattr(repo, "update_content", fake_update)
+    monkeypatch.setattr(repo, "get_media", fake_media)
+    monkeypatch.setattr(facebook_commands.facebook_caption, "rewrite_caption", fake_rewrite)
+    monkeypatch.setenv("LCTA_API_KEY", "k")
+    return saved, lcta_affiliate_client
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("command", ["/fb_link 9 auto", "/fb_link 9 AUTO", "/fb_link auto 9"])
+async def test_fb_link_auto_creates_every_missing_link_then_rewrites(monkeypatch, command):
+    s1, s2 = "https://shopee.vn/product/1/2", "https://shope.ee/abc"
+    a1 = "https://s.shopee.vn/an_redir?origin_link=1&affiliate_id=7&sub_id=facebook----"
+    a2 = "https://s.shopee.vn/an_redir?origin_link=2&affiliate_id=7&sub_id=facebook----"
+    saved, lcta = _auto_fixture(monkeypatch, f"Deal {s1} và {s2}")
+    calls = []
+
+    async def fake_create(urls, channel="facebook"):
+        calls.append((list(urls), channel))
+        return lcta.LinkResult(created={s1: a1, s2: a2})
+
+    monkeypatch.setattr(lcta, "create_affiliate_links", fake_create)
+
+    result = await facebook_commands.maybe_handle_facebook_command("B", command)
+
+    assert calls == [([s1, s2], "facebook")]
+    assert saved["links"] == [(s1, a1), (s2, a2)]
+    assert saved["content"] == "Bài AI viết lại"  # đủ link -> _auto_rewrite chạy như /fb_link tay
+    message = result.messages[0]
+    assert "Đã tạo và lưu 2/2 link affiliate" in message
+    assert "AI đã viết lại" in message
+    assert "💬 Bình luận đầu tiên:" in message and a1 in message and a2 in message
+    assert "chưa được đổi sang affiliate" not in message
+    assert "\n/fb_ok 9\n/fb_boqua 9" in message
+
+
+@pytest.mark.asyncio
+async def test_fb_link_auto_only_sends_links_still_missing_and_is_safe_to_repeat(monkeypatch):
+    s1, s2 = "https://shopee.vn/product/1/2", "https://shopee.vn/product/3/4"
+    a1, a2 = "https://s.shopee.vn/old1", "https://s.shopee.vn/an_redir?origin_link=2"
+    saved, lcta = _auto_fixture(monkeypatch, f"Deal {s1} {s2}", cached={s1: a1})
+    calls = []
+
+    async def fake_create(urls, channel="facebook"):
+        calls.append(list(urls))
+        return lcta.LinkResult(created={u: a2 for u in urls})
+
+    monkeypatch.setattr(lcta, "create_affiliate_links", fake_create)
+
+    await facebook_commands.maybe_handle_facebook_command("B", "/fb_link 9 auto")
+    second = await facebook_commands.maybe_handle_facebook_command("B", "/fb_link 9 auto")
+
+    assert calls == [[s2]]  # link đã có affiliate không gửi lại; lần 2 không gọi API
+    assert saved["links"] == [(s2, a2)]
+    assert "đã có đủ link affiliate" in second.messages[0]
+
+
+@pytest.mark.asyncio
+async def test_fb_link_auto_reports_failed_links_and_keeps_post_blocked(monkeypatch):
+    s1, s2 = "https://shopee.vn/product/1/2", "https://shope.ee/bad"
+    a1 = "https://s.shopee.vn/an_redir?origin_link=1"
+    saved, lcta = _auto_fixture(monkeypatch, f"Deal {s1} {s2}")
+
+    async def fake_create(urls, channel="facebook"):
+        return lcta.LinkResult(created={s1: a1}, errors=[(s2, "không giải được link")])
+
+    monkeypatch.setattr(lcta, "create_affiliate_links", fake_create)
+
+    result = await facebook_commands.maybe_handle_facebook_command("B", "/fb_link 9 auto")
+    message = result.messages[0]
+
+    assert saved["links"] == [(s1, a1)]
+    assert saved["content"] is None  # còn thiếu link -> chưa viết lại bài
+    assert "1/2 link affiliate" in message
+    assert f"- {s2} (không giải được link)" in message
+    assert "/fb_link 9 <source_url> <affiliate_url>" in message
+    assert "chưa được đổi sang affiliate" in message  # preview vẫn cảnh báo
+    ok = await facebook_commands.maybe_handle_facebook_command("B", "/fb_ok 9")
+    assert "chưa có affiliate" in ok.messages[0] and "/fb_link 9 auto" in ok.messages[0]
+
+
+@pytest.mark.asyncio
+async def test_fb_link_auto_rejects_non_shopee_affiliate_from_api(monkeypatch):
+    s1 = "https://shopee.vn/product/1/2"
+    saved, lcta = _auto_fixture(monkeypatch, f"Deal {s1}")
+
+    async def fake_create(urls, channel="facebook"):
+        return lcta.LinkResult(created={s1: "https://evil.example/aff"})
+
+    monkeypatch.setattr(lcta, "create_affiliate_links", fake_create)
+
+    result = await facebook_commands.maybe_handle_facebook_command("B", "/fb_link 9 auto")
+
+    assert saved["links"] == []
+    assert "0/1 link affiliate" in result.messages[0]
+    assert "không phải s.shopee.vn" in result.messages[0]
+
+
+@pytest.mark.asyncio
+async def test_fb_link_auto_without_key_tells_manual_syntax_and_calls_nothing(monkeypatch):
+    s1 = "https://shopee.vn/product/1/2"
+    saved, lcta = _auto_fixture(monkeypatch, f"Deal {s1}")
+    monkeypatch.delenv("LCTA_API_KEY")
+
+    def no_network(request):
+        raise AssertionError("không được gọi mạng khi thiếu key")
+
+    import httpx
+
+    from services import http_client
+
+    monkeypatch.setattr(
+        http_client, "_client", httpx.AsyncClient(transport=httpx.MockTransport(no_network))
+    )
+
+    result = await facebook_commands.maybe_handle_facebook_command("B", "/fb_link 9 auto")
+
+    assert saved["links"] == []
+    assert "Chưa cấu hình tạo link tự động" in result.messages[0]
+    assert "/fb_link 9 <affiliate_url>" in result.messages[0]
+    # Preview chưa có key thì không gợi "auto", chỉ dòng nhập tay.
+    assert "/fb_link 9 auto" not in result.messages[0]
+
+
+@pytest.mark.asyncio
+async def test_fb_link_auto_api_error_falls_back_to_manual_hint(monkeypatch):
+    s1 = "https://shopee.vn/product/1/2"
+    saved, lcta = _auto_fixture(monkeypatch, f"Deal {s1}")
+
+    async def fake_create(urls, channel="facebook"):
+        return lcta.LinkResult(errors=[(s1, "lcta không phản hồi trong 25 giây")])
+
+    monkeypatch.setattr(lcta, "create_affiliate_links", fake_create)
+
+    result = await facebook_commands.maybe_handle_facebook_command("B", "/fb_link 9 auto")
+
+    assert saved["links"] == []
+    assert "không phản hồi trong 25 giây" in result.messages[0]
+    assert "/fb_link 9 <source_url> <affiliate_url>" in result.messages[0]
+
+
+@pytest.mark.asyncio
+async def test_fb_link_auto_on_post_without_shopee_links(monkeypatch):
+    saved, lcta = _auto_fixture(monkeypatch, "Bài không có link")
+
+    async def fail(*args, **kwargs):
+        raise AssertionError("không có link thì không gọi lcta")
+
+    monkeypatch.setattr(lcta, "create_affiliate_links", fail)
+    result = await facebook_commands.maybe_handle_facebook_command("B", "/fb_link 9 auto")
+    assert "không có link Shopee" in result.messages[0]
+
+
+@pytest.mark.asyncio
+async def test_preview_suggests_auto_only_when_key_configured(monkeypatch):
+    s1 = "https://shopee.vn/product/1/2"
+    _auto_fixture(monkeypatch, f"Deal {s1}")
+
+    with_key = await facebook_commands._preview("B", 9)
+    monkeypatch.delenv("LCTA_API_KEY")
+    without_key = await facebook_commands._preview("B", 9)
+
+    assert "/fb_link 9 auto" in with_key and "/fb_link 9 <link-affiliate>" in with_key
+    assert "/fb_link 9 auto" not in without_key and "/fb_link 9 <link-affiliate>" in without_key
+    for text in (with_key, without_key):
+        assert all(line.count("_") < 2 for line in text.splitlines() if line.startswith("/fb_"))

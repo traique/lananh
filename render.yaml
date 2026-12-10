@@ -429,6 +429,12 @@ services:
         sync: false
       - key: FACEBOOK_GRAPH_VERSION
         value: v26.0
+      # Tự tạo link Shopee affiliate bằng web lcta (/fb_link <post_id> auto).
+      # Bỏ trống LCTA_API_KEY = tắt, chỉ còn nhập tay. URL mặc định https://lcta.pages.dev.
+      - key: LCTA_API_KEY
+        sync: false
+      - key: LCTA_API_URL
+        value: https://lcta.pages.dev
       # Page thứ 2 trở đi (tuỳ chọn): thêm hậu tố _<page_key>, vd _2. /fb_ok sẽ
       # tự đăng lên MỌI page có đủ cả 2 biến FACEBOOK_PAGE_ID_*/FACEBOOK_PAGE_ACCESS_TOKEN_*.
       - key: FACEBOOK_PAGE_ID_2
